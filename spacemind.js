@@ -5,7 +5,7 @@ const word=(hay,needle)=>(' '+clean(hay)+' ').includes(' '+clean(needle)+' ');
 const aliases={moon:['the moon','lunar'],sun:['solar'],mars:['martian'],jupiter:['jovian'],saturn:['saturnian'],earth:['terrestrial earth'],jwst:['jwst','james webb'],iss:['international space station','iss'],halley:['halley'],blackhole:['black hole']};
 const names=items().flatMap(b=>[b.querySelector('.nm').textContent,...(aliases[b.dataset.body]||[])].map(n=>({b,n:clean(n)}))).sort((a,b)=>b.n.length-a.n.length);
 const identify=q=>names.find(x=>word(q,x.n));
-const titleOf=c=>c.source_file||c.title||'';
+const titleOf=c=>String(c.source_file||c.title||'').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'");
 const ref=(source_file,url)=>({source_file,url});
 const handpicked={
  exo39:[ref('Bonfils et al. · A temperate exo-Earth around a quiet M dwarf at 3.4 parsecs','https://arxiv.org/abs/1711.06177')],
@@ -32,7 +32,7 @@ function unique(rows){
  for(const row of rows){
   const title=clean(titleOf(row)),url=(row.url||'').split(/[?#]/)[0].toLowerCase().replace(/\/$/,'');
   if(!title||!/^https?:\/\//.test(url)||urls.has(url)||titles.has(title))continue;
-  urls.add(url);titles.add(title);out.push(row)
+  urls.add(url);titles.add(title);out.push({...row,source_file:titleOf(row)})
  }
  return out
 }
@@ -41,12 +41,13 @@ function relevant(c,t){
  if(t.d?.g==='Exoplanet')terms.push(t.name.replace(/ (\w)$/,'$1'));
  if(!terms.some(n=>word(title,n)))return false;
  if(t.key==='europa'&&!/jupiter|ice|surface|ocean|water|moon|europa clipper|salts?|jwst|plume|galilean|chaos terrain|irradiat|habitability|europan|carbon dioxide|spectr|co2/i.test(title))return false;
- if(t.key==='mars'&&/marsupial|algorithm|regression splines|mars bar|marketing|software framework/i.test(title))return false;
+ if(t.key==='mars'&&/marsupial|algorithm|regression splines|mars bar|marketing|software framework|colonial press|literary|fiction|astrology|mythology/i.test(title))return false;
  if(c.journal&&!/astro|planet|space|icarus|geophys|nature|science|cosmo|arxiv|earth|physic|heliophys|geol|remote sensing/i.test(c.journal))return false;
  return true
 }
 async function callService(path,body){
  await initialize();
+ if(path==='research')body={...body,chat_id:chatId};
  const {data,error}=await client.functions.invoke(path,{body});
  if(error){
   let detail=error.message;
@@ -72,7 +73,7 @@ async function literature(t,query,arxiv=false){
  const data=sm.value||{},papers=[...(data.papers||[]),...(cr.value?.rows||[])];
  const specific=clean(query).replace(clean(t.name),'').split(' ').filter(x=>x.length>2&&!['the','about','recent','latest','research','papers','and','for','arxiv','this','its'].includes(x));
  const topical=c=>!specific.length||specific.some(x=>word(titleOf(c),x));
- const hits=unique([...papers.filter(c=>relevant(c,t)),...(handpicked[t.key]||[])].filter(c=>topical(c)&&(!arxiv||/arxiv.org/.test(c.url||''))));
+ const hits=unique([...(handpicked[t.key]||[]),...papers.filter(c=>relevant(c,t))].filter(c=>topical(c)&&(!arxiv||/arxiv.org/.test(c.url||''))));
  const warnings=[];
  if(sm.status==='rejected')warnings.push('SpaceMind paper search unavailable. Showing only matching records from other available sources.');
  if(data.warnings?.length)warnings.push('SpaceMind reported limited coverage. Results may include library records.');
@@ -129,7 +130,11 @@ async function live(kind,t,q){
  }
  let data;
  try{data=await callService('space-data',{kind,params})}
- catch(e){if(kind!=='weather')throw e;data=await fetchJSON('/api/solar')}
+ catch(e){
+  if(kind==='weather')data=await fetchJSON('/api/solar');
+  else if(kind==='mast')data=await fetchJSON('/api/mast?body='+encodeURIComponent(t.key));
+  else throw e
+ }
  const lines=[(data.provider||kind)+' · '+(data.retrieved_at||iso)],citations=[ref(data.provider||kind,data.source)],warnings=[...(data.warnings||[])];
  if(kind==='weather'){
   const a=data.latest||{},flare=a.flares?.slice().sort((x,y)=>String(y.max_time).localeCompare(String(x.max_time)))[0];
@@ -149,9 +154,9 @@ async function live(kind,t,q){
   for(const r of (data.rows||[]).slice(0,8)){
    if(kind==='horizons')lines.push('XYZ (km) '+[r.x_km,r.y_km,r.z_km].join(', ')+'\nVelocity (km/s) '+[r.vx_km_s,r.vy_km_s,r.vz_km_s].join(', '));
    if(kind==='asteroids')lines.push(r.name+' · '+r.close_approach_utc+' · '+r.miss_distance_km+' km · '+r.relative_velocity_km_s+' km/s · '+r.estimated_diameter_min_m+'–'+r.estimated_diameter_max_m+' m');
-   if(kind==='launches')lines.push(r.name+' · '+r.provider+' · '+r.location+' · NET '+r.net+' · '+r.status);
+   if(kind==='launches')lines.push([r.name,r.provider,r.location,r.net&&'NET '+r.net,r.status].filter(Boolean).join(' · '));
    if(kind==='exoplanets')lines.push(r.pl_name+' · '+r.discoverymethod+' · '+r.disc_year+' · '+r.pl_orbper+' days');
-   if(kind==='mast')lines.push((r.target||r.obsid)+' · '+r.collection+' · '+r.instrument+' · '+r.exposure_s+' s')
+   if(kind==='mast')lines.push([r.target||r.obsid,r.collection,r.instrument,r.exposure_s!=null&&r.exposure_s+' s'].filter(Boolean).join(' · '))
   }
   if(!data.rows?.length)lines.push('No matching records returned.')
  }
@@ -191,7 +196,7 @@ async function answerJob(job){
  const prior=history.get(t.key)||[];
  const prompt=(action==='overview'?'Give a concise scientific overview of '+t.name+' and explain the selected measurements.':q)+'\nTarget: '+t.name+'. Resolve pronouns to this object. Use sources directly about this target. Separate calculated model values from measurements.'+
  '\nObservatory, '+t.time+': '+t.summary+(prior.length?'\nRecent questions and answers for this target: '+prior.join(' | '):'');
- const data=await callService('research',{question:prompt.slice(0,3200),chat_id:chatId,depth:'technical',use_web:null});
+ const data=await callService('research',{question:prompt.slice(0,3200),depth:'technical',use_web:null});
  const tool=data.citations?.find(c=>c.origin==='spacemind-tool-v1');
  if(tool){
   const route=JSON.parse(tool.snippet).tool;
@@ -200,7 +205,11 @@ async function answerJob(job){
  }
  const r=trimAnswer(data,t);
  if(!r.answer||/provider is unavailable|rate limited|^insufficient_search/i.test(r.answer))throw Error('Research provider unavailable');
- if(action==='overview'&&!r.citations.length)return guide(t,'No target-specific sources verified. Showing catalogue data instead.');
+ if(action==='overview'&&!r.citations.length){
+  const record=guide(t,'No matching citations were verified for the generated explanation. The sources below refer to the catalogue only.');
+  record.answer=r.answer+'\n\nObservatory reference\n'+record.answer;
+  record.label='SpaceMind · unverified explanation';return record
+ }
  return r
 }
 function queueJob(job){
@@ -218,7 +227,10 @@ async function runJobs(){
    try{r=await answerJob(job)}
    catch(e){
     const note=e.status===429?'Provider rate limit reached. Retry later.':e.status===401?'Guest session expired. Retry to reconnect.':'The upstream service did not return a usable result. Retry later.';
-    if(job.action.startsWith('feed:')||/solar activity|space weather/i.test(q))r={label:'Feed unavailable',answer:note,retry:true};
+    if(job.action.startsWith('feed:')||/solar activity|space weather/i.test(q)){
+     const links=[['NOAA SWPC','https://www.swpc.noaa.gov/'],['NASA close approaches','https://cneos.jpl.nasa.gov/ca/'],['JPL Horizons','https://ssd.jpl.nasa.gov/horizons/'],['MAST Portal','https://mast.stsci.edu/portal/Mashup/Clients/Mast/Portal.html'],['NASA Exoplanet Archive','https://exoplanetarchive.ipac.caltech.edu/'],['Launch Library','https://thespacedevs.com/']];
+     const info=links[Number(job.action.slice(5))||0];r={label:'Feed unavailable',answer:note,citations:[ref(...info)],retry:true}
+    }
     else r=guide(t,note+' Showing the observatory record instead of a live answer.')
    }
    if(!r.retry){
@@ -232,6 +244,7 @@ async function runJobs(){
   }
  }finally{busy=false;if(pendingJobs.length)runJobs()}
 }
+let chatTopic=null,sceneKey=null;
 function send(v,skipFocus=false,key='',target=null,action='chat'){
  const q=String(v||inp.value).trim();if(!q)return;
  if(!v)inp.value='';
@@ -241,7 +254,10 @@ function send(v,skipFocus=false,key='',target=null,action='chat'){
  if(!skipFocus&&!paper&&/^(?:go to|zoom to|focus(?: on)?|show me) /i.test(q)&&hit&&clean(q).replace(/^(go to|zoom to|focus on|focus|show me) (the )?/,'')===hit.n){
   hit.b.click();add('bot','SpaceMind','Viewing '+hit.b.querySelector('.nm').textContent);return
  }
- const t=hit?window.pxTarget(hit.b.dataset.body):target||window.pxTarget();
+ const scene=window.pxTarget();
+ if(sceneKey!==scene.key){sceneKey=scene.key;chatTopic=null}
+ const t=hit?window.pxTarget(hit.b.dataset.body):target||(chatTopic&&!skipFocus?window.pxTarget(chatTopic):scene);
+ if(!action.startsWith('feed:'))chatTopic=t.key;
  if(!skipFocus&&paper)action='papers';
  if(action==='chat'&&/research gaps?|open questions/i.test(q))action='gap';
  if(action==='chat'&&/^(?:review|show|evaluate) (?:the )?evidence/i.test(q))action='evidence';

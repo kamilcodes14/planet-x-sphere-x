@@ -11,4 +11,6 @@ Run `npm install`, `node test.cjs` and `npm run build`. Serve the generated publ
 
 ## Preview boundaries
 
-Guest auth and research use the existing SpaceMind backend. Only guest-authenticated calls to the three named functions are accepted from the deployment and branch origins. No service-role credentials are needed. The workspace opens independently. Evidence and gap actions send contextual research prompts. Upstream timeouts and unavailable dates are reported. No main branch merge or production deployment is required.
+SpaceMind uses guest authentication. The relay checks matching origins on the deployment, preview branch and designated release hostname. Testing the release hostname in `node sm-test.cjs` uses a simulated request and mocked network. Run this alongside `node test.cjs`. No production update is required.
+
+Ask uses the research service. Evidence and gap cards use catalogue data, suggested questions and filtered literature searches. They do not establish research novelty. Solar activity and MAST have read-only fallback requests when the upstream aggregator fails.
