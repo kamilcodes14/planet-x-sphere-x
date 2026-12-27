@@ -1,11 +1,11 @@
-#pxDock,
+#pxDock{position:fixed;z-index:4;top:15px;left:50%;transform:translateX(-50%);font:12px/1.55 system-ui;color:#e6edf6;max-width:calc(100vw - 24px)}
 #pxBar,#pxDetails,#pxHint{background:#06090eee;border:1px solid #ffffff26;border-radius:14px;box-shadow:0 10px 32px #0005;backdrop-filter:blur(14px)}
 #pxBar,.pxRow{display:flex;align-items:center;justify-content:space-between;gap:6px}
 #pxBar{padding:5px}
 #pxDock :is(button,select,input),#findBody{color-scheme:dark;background:#10161e;color:#e8f1f9;border:1px solid #ffffff1f;border-radius:9px;font:500 12px system-ui;padding:7px 9px;letter-spacing:0;cursor:pointer;white-space:nowrap}
 #pxDock :is(button,select):hover,#pxDock #pxAsk{border-color:#89e5ff80;color:#99eaff}
 #pxHint{border:none;text-align:center;margin:5px auto 0;width:fit-content;max-width:100%;font:11px/1.45 monospace;color:#b7c8da;padding:4px 12px;pointer-events:none}
-#pxDetails,
+#pxDetails{width:332px;padding:15px;max-height:calc(100dvh - 165px);overflow:auto;scrollbar-width:thin;pointer-events:auto}
 #pxDetails{margin:8px 0 0 auto}
 #pxTitle{font-size:18px;font-weight:500}
 .pxRow{margin:7px 0;flex-wrap:wrap}
