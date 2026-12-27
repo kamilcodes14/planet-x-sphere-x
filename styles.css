@@ -27,3 +27,6 @@
 #pxPlay{font-family:system-ui,sans-serif;font-variant-emoji:text}
 body:has(#pxDetails:not([hidden])) #resetAngle{display:none}
 @media(max-width:1120px){body:has(#pxDetails:not([hidden])) #planetLanding{display:none}}
+@media(min-width:1121px){
+ #pxDetails{position:absolute;left:calc(50% + 50vw - 354px);top:134px;margin:0;max-height:calc(100dvh - 232px)}
+}
