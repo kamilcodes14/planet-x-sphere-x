@@ -1,4 +1,4 @@
-const ui=elById, list=document.querySelector('.side-list'),details=ui('pxDetails'),initialVisibility=new Map(originalChildren.map(o=>[o,o.visible]));
+const ui=elById, list=document.querySelector('.side-list'),details=ui('pxDetails');
 let serial=37,group='',lastPaint=0,requestNo=0;
 const skyColors=[0x89dfff,0xc0c7ff,0xffdfb0,0xff975f,0xcba3ff];
 const iceMap=tex(512,256,rock([[51,59,71],[143,150,160],[232,240,247]],5,12)),stoneMap=tex(256,128,rock([[50,39,30],[130,115,100],[185,168,135]],5,17));
@@ -42,7 +42,7 @@ function searchBodies(){
  const q=ui('findBody').value.toLowerCase().trim();
  for(const b of list.querySelectorAll('.si')){
   const d=catalogue[b.dataset.body];
-  b.hidden=!!((q&&!((b.textContent+' '+(d?.n||'')+' '+(d?.g||'')).toLowerCase().includes(q)))||(physical&&(!d||d.sky||(d.g==='Mission'&&!pinned[b.dataset.body]))));
+  b.hidden=!!q&&!(b.textContent+' '+(d?.n||'')+' '+(d?.g||'')).toLowerCase().includes(q);
  }
  for(const h of list.querySelectorAll('.side-grp')){
   let show=false;for(let b=h.nextElementSibling;b&&!b.classList.contains('side-grp');b=b.nextElementSibling)if(b.classList.contains('si')&&!b.hidden)show=true;
@@ -54,32 +54,19 @@ ui('findBody').onkeydown=e=>{if(e.key==='Enter')list.querySelector('.si:not([hid
 const baseFocus=focus;
 function zoom(k){
  const d=catalogue[k],o=objects[k];
- if(physical||d?.added){
-  const dist=physical?Math.max((d?.r||50)*units/auKm*5,1e-7):o.userData.r*5;
+ if(d?.added){
+  const dist=o.userData.r*5;
   off.set(.3*dist,.4*dist,dist);
-  if(physical){controls.target.copy(o.position);camera.position.copy(o.position).add(off);prev.copy(o.position);fly=0;controls.minDistance=dist*.21;camera.near=dist*.001;camera.updateProjectionMatrix()}
  }
 }
 focus=function(k){
- if(!objects[k]||(physical&&(!catalogue[k]||catalogue[k].sky)))return;
+ if(!objects[k])return;
  tour=false;if(ui('pxCompare').value===k)ui('pxCompare').value=k==='earth'?'moon':'earth';requestNo++;ui('pxResult').textContent='';baseFocus(k);
  updateSystem();zoom(k);orbitPaths();lastPaint=0;
- if(!ui('pxLab').hidden)return;
  details.hidden=false;ui('pxMore').textContent='Data ▴';details.scrollTop=0;
  if(innerWidth<901)document.body.classList.add('side-off')
 };
-function resetScene(){ui('resetAngle').click();controls.minDistance=physical?.000001:1;camera.near=physical?.001:.1;camera.updateProjectionMatrix();if(physical)camera.position.set(10,330,485)}
-function setView(){
- const mode=ui('viewType').value;
- physical=mode==='science';document.body.classList.toggle('true-scale',physical);
- for(const [o,vis] of initialVisibility)o.visible=vis;
- for(const [k,d] of entries)if(d.sky)objects[k].visible=!physical;
- if(physical&&(!catalogue[selected]||catalogue[selected].sky||catalogue[selected].g==='Mission'&&!pinned[selected]))select('earth');
- ui('pxLab').hidden=mode!=='lab';details.hidden=true;ui('pxMore').textContent='Data ▾';
- resetScene();searchBodies();updateSystem();orbitPaths();lastPaint=0
-}
-ui('viewType').onchange=setView;
-ui('labExit').onclick=()=>{ui('viewType').value='explore';setView()};
+function resetScene(){ui('resetAngle').click();controls.minDistance=1;camera.near=.1;camera.updateProjectionMatrix()}
 ui('pxHome').onclick=()=>{resetScene();details.hidden=true;ui('pxMore').textContent='Data ▾'};
 ui('pxMore').onclick=()=>{details.hidden=!details.hidden;ui('pxMore').textContent=details.hidden?'Data ▾':'Data ▴';lastPaint=0};
 ui('pxClose').onclick=ui('pxMore').onclick;
@@ -146,7 +133,6 @@ function readings(k){
  }
  if(d.g==='Mission'&&!v)lines.push('Use JPL for date-specific coverage. No measured location is implied.');
  if(d.added&&!d.sky)lines.push('Illustrative geometry');
- if(physical&&!d.r)lines.push('Position only · physical size unavailable');
  return lines.join('\n')
 }
 window.pxContext=()=>[info[selected]?.[1],new Date(sim).toISOString(),readings(selected),source(catalogue[selected])].join(' | ');
@@ -180,30 +166,16 @@ ui('pxCheck').onclick=async()=>{
  }catch{if(seq===requestNo)ui('pxResult').textContent='No verified vector returned. Try the included JPL snapshot or a date inside mission coverage.'}
 };
 function drawHUD(){
- if(!ui('pxLab').hidden)drawExperiment();
  if(performance.now()-lastPaint<180&&lastPaint)return;lastPaint=performance.now();
  const d=catalogue[selected],time=new Date(sim).toISOString();
  if(document.activeElement!==ui('pxDate'))ui('pxDate').value=time.slice(0,16);
  ui('pxPlay').setAttribute('aria-label',running?'Pause simulation':'Resume simulation');ui('pxPlay').textContent=running?'Ⅱ':'▶';
- ui('pxHint').textContent=(physical?'True sizes & distances':'Compressed view')+' · '+time.slice(11,19)+' UTC · '+(info[selected]?.[1]||'')+(snap?' · JPL mix':'');
+ ui('pxHint').textContent='Compressed view'+' · '+time.slice(11,19)+' UTC · '+(info[selected]?.[1]||'')+(snap?' · JPL mix':'');
  if(details.hidden)return;
  ui('pxTitle').textContent=info[selected]?.[1];ui('pxNumbers').textContent=readings(selected);
  ui('pxSource').href=source(d);ui('pxCheck').disabled=!d?.id||d.id===10;
  const v=positions[selected],u=positions[ui('pxCompare').value];
  ui('pxDistance').textContent=v&&u?fmt(v.distanceTo(u)*auKm,7)+' km':'Unavailable';
-}
-function drawExperiment(){
- const [m,q,a,e,i]=['sunMass','labMass','labAxis','labE','labI'].map(id=>ui(id).valueAsNumber),c=ui('labCanvas').getContext('2d');
- c.clearRect(0,0,540,280);
- if(![m,q,a,e,i].every(Number.isFinite)||!Array.from(ui('pxLab').querySelectorAll('input')).every(x=>x.validity.valid)){ui('labRead').textContent='Enter values within the indicated limits.';return}
- const mu=1.32712440018e11*m+398600.4355*q,P=2*Math.PI*Math.sqrt((a*auKm)**3/mu)/86400;
- const t=elapsed/3.6%1,orbit={el:[a,e,i,0,0,0,0],p:P},v=kepler(orbit,t*P);
- c.strokeStyle='#79b9da';c.beginPath();
- for(let j=0;j<=240;j++){let f=2*Math.PI*j/240;c.lineTo(270+127*Math.cos(f),140+127*Math.sqrt(1-e*e)*Math.sin(f)*Math.cos(i*rad))}c.stroke();
- for(const [x,y,color,r] of [[270+127*e,140,'#ffd08b',7],[270+127*(v.x/a+e),140-127*v.z/a,'#91ebff',5]]){c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
- const dist=v.length()*auKm,speed=Math.sqrt(mu*(2/dist-1/(a*auKm)));
- const gr=6*Math.PI*mu/(a*auKm*(1-e*e)*299792.458**2)*206264.806;
- ui('labRead').textContent='Period '+fmt(P/365.25,5)+' yr · '+fmt(v.length())+' AU\nSpeed '+fmt(speed)+' km/s · Escape '+fmt(Math.sqrt(2*mu/dist))+' km/s\nSpecific energy '+fmt(speed*speed/2-mu/dist)+' km²/s²\nAngular momentum '+fmt(Math.sqrt(mu*a*auKm*(1-e**2)))+' km²/s\nRelative acceleration '+fmt(1000*mu/dist**2)+' m/s²\nGR periapsis advance ≈ '+fmt(gr)+'″ per orbit'
 }
 updateSystem();orbitPaths();
 window.addEventListener('resize',()=>{if(innerWidth<901)document.body.classList.add('side-off')});
@@ -212,10 +184,10 @@ const targetTag=document.createElement('div');ui('labels').append(targetTag);
 function distributeLabels(){
  const chosen=objects[selected],d=catalogue[selected];
  targetTag.style.display='none';
- if(showLab&&chosen&&(d?.added||physical)&&(!physical||positions[selected])){
+ if(showLab&&chosen&&d?.added){
   const p=chosen.position.clone().project(camera);
   if(Math.abs(p.x)<1&&Math.abs(p.y)<1&&Math.abs(p.z)<1){
-   targetTag.textContent=(physical&&!d?.r?'⊕ ':'')+info[selected][1];
+   targetTag.textContent=info[selected][1];
    targetTag.style.display='block';targetTag.style.color='#94eaff';
    targetTag.style.transform='translate('+((p.x+1)*innerWidth/2)+'px,'+((1-p.y)*innerHeight/2-16)+'px) translateX(-50%)'
   }

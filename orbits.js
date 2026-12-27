@@ -2,8 +2,8 @@
 const A=window.Astronomy,V=THREE.Vector3,auKm=149597870.7,rad=Math.PI/180,day=86400000,
  eqRot=A.Rotation_EQJ_ECL(),elById=id=>document.getElementById(id),entries=Object.entries(catalogue);
 const speeds={};
-let physical=false,sim=Date.now(),rate=1,previousClock=performance.now(),pinned={},snap=false,pathsOn=true;
-const positions={},localPos={},tracks=[],units=10,axes={},originalChildren=scene.children.slice();
+let sim=Date.now(),rate=1,previousClock=performance.now(),pinned={},snap=false,pathsOn=true;
+const positions={},localPos={},tracks=[],axes={};
 function stepClock(){
  const now=performance.now(),dt=Math.max(0,(now-previousClock)/1000);previousClock=now;
  if(running&&!document.hidden)sim+=dt*1000*rate;
@@ -29,7 +29,7 @@ function kepler(d,jd){
 }
 function spread(r){return r<=1.55?82*r:127.1+63*Math.log(r/1.55)}
 function project(v,d){
- if(physical)return v.clone().multiplyScalar(units);
+
  let r=v.length();if(!r)return new V();
  if(d.parent){let size=objects[d.parent].userData.r;return v.clone().setLength((d.parent==='saturn'?22:size+2)+Math.log1p(r*auKm/75000)*5)}
  return v.clone().setLength(spread(r))
@@ -70,13 +70,10 @@ function updateSystem(){
   else if(d.el&&!d.parent)speeds[k]=Math.sqrt(1.32712440018e11/auKm*(2/v.length()-1/d.el[0]));
   else delete speeds[k];
   if(fixed)v=new V(fixed[0],fixed[2],-fixed[1]);
-  if(!v){if(d.added)o.position.set(280,140,120);o.visible=!physical&&(!d.added||selected===k);delete positions[k];delete localPos[k];continue}
+  if(!v){if(d.added)o.position.set(280,140,120);o.visible=(!d.added||selected===k);delete positions[k];delete localPos[k];continue}
   localPos[k]=v;positions[k]=d.parent?positions[d.parent].clone().add(v):v;
-  const knownSize=d.r&&o.userData.r;
-  o.visible=!physical||!!knownSize;
-  
-  const factor=physical&&knownSize?units*d.r/(auKm*o.userData.r):1;
-  o.scale.copy(backupScale[k]).multiplyScalar(factor);
+  o.visible=true;
+  o.scale.copy(backupScale[k]);
   o.position.copy(project(v,d));if(d.parent){
    o.position.add(objects[d.parent].position);
    if(['io','europa','ganymede','callisto','titan','charon','enceladus','triton'].includes(k)){
@@ -84,14 +81,6 @@ function updateSystem(){
    }
   }
  }
- if(!physical&&window.pxTail)window.pxTail(kepler(catalogue.halley,jd+.05).sub(localPos.halley).normalize());
- if(!physical){for(const [k,d] of entries)if(d.sky)objects[k].visible=!d.er||k===selected;}
- if(physical){
-  for(const o of originalChildren)if(!o.isLight&&!catalogue[o.name]&&!o.isCamera)o.visible=false;
-  for(const [k,o] of Object.entries(objects))if(!catalogue[k]||catalogue[k].sky)o.visible=false;
- }
- if(physical&&follow&&objects[follow]){
-  let r=units*(catalogue[follow]?.r||50)/auKm;controls.minDistance=r*1.09;
-  camera.near=Math.max(1e-11,Math.min(.01,camera.position.distanceTo(controls.target)*.001));camera.updateProjectionMatrix()
- }
+ if(window.pxTail)window.pxTail(kepler(catalogue.halley,jd+.05).sub(localPos.halley).normalize());
+ {for(const [k,d] of entries)if(d.sky)objects[k].visible=!d.er||k===selected;}
 }

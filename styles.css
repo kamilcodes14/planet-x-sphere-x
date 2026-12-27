@@ -1,27 +1,26 @@
-#pxDock,#pxLab{position:fixed;z-index:4;top:15px;left:50%;transform:translateX(-50%);font:12px/1.55 system-ui;color:#e6edf6;max-width:calc(100vw - 24px)}
-#pxBar,#pxDetails,#pxLab,#pxHint{background:#06090eee;border:1px solid #ffffff26;border-radius:14px;box-shadow:0 10px 32px #0005;backdrop-filter:blur(14px)}
-#pxBar,.pxRow,#pxLab label{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#pxDock,
+#pxBar,#pxDetails,#pxHint{background:#06090eee;border:1px solid #ffffff26;border-radius:14px;box-shadow:0 10px 32px #0005;backdrop-filter:blur(14px)}
+#pxBar,.pxRow{display:flex;align-items:center;justify-content:space-between;gap:6px}
 #pxBar{padding:5px}
-#pxDock :is(button,select,input),#pxLab :is(button,input),#findBody{color-scheme:dark;background:#10161e;color:#e8f1f9;border:1px solid #ffffff1f;border-radius:9px;font:500 12px system-ui;padding:7px 9px;letter-spacing:0;cursor:pointer;white-space:nowrap}
-#pxDock :is(button,select):hover,#pxLab button:hover,#pxDock #pxAsk{border-color:#89e5ff80;color:#99eaff}
+#pxDock :is(button,select,input),#findBody{color-scheme:dark;background:#10161e;color:#e8f1f9;border:1px solid #ffffff1f;border-radius:9px;font:500 12px system-ui;padding:7px 9px;letter-spacing:0;cursor:pointer;white-space:nowrap}
+#pxDock :is(button,select):hover,#pxDock #pxAsk{border-color:#89e5ff80;color:#99eaff}
 #pxHint{border:none;text-align:center;margin:5px auto 0;width:fit-content;max-width:100%;font:11px/1.45 monospace;color:#b7c8da;padding:4px 12px;pointer-events:none}
-#pxDetails,#pxLab{width:332px;padding:15px;max-height:calc(100dvh - 165px);overflow:auto;scrollbar-width:thin;pointer-events:auto}
+#pxDetails,
 #pxDetails{margin:8px 0 0 auto}
-#pxTitle,#pxLab b{font-size:18px;font-weight:500}
+#pxTitle{font-size:18px;font-weight:500}
 .pxRow{margin:7px 0;flex-wrap:wrap}
-#pxDock a,#pxResult,#labRead{color:#9fe6fb}
-#pxNumbers,#pxResult,#labRead{white-space:pre-line;font:12px/1.6 ui-monospace,monospace;overflow-wrap:anywhere}
+#pxDock a,#pxResult{color:#9fe6fb}
+#pxNumbers,#pxResult{white-space:pre-line;font:12px/1.6 ui-monospace,monospace;overflow-wrap:anywhere}
 #pxNumbers{padding:10px 0;border-block:1px solid #ffffff18;color:#c6d2e0}
 #pxCompare{max-width:112px}
-#pxLab{top:108px}#pxLab input{width:96px;margin:3px}#labCanvas{width:100%;background:#0006;border-radius:10px}
 #findBody{margin:8px 10px 0;cursor:text;min-width:0}
 .side .si .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.side [hidden],#pxDock [hidden],#pxLab[hidden],body.true-scale #planetLanding,body.true-scale #resetAngle{display:none!important}
+.side [hidden],#pxDock [hidden]{display:none!important}
 #pxDetails summary{cursor:pointer;color:#95a9bf}#pxDetails details{margin-top:10px}
 #pxDock{pointer-events:none}#pxBar,#pxDetails{pointer-events:auto}
 @media(max-width:1120px){#pxDock{left:auto;right:12px;transform:none}#pxHint{margin-right:0}#planetLanding{top:102px}#resetAngle{top:143px}}
-@media(max-width:900px){#pxBar{flex-wrap:wrap;max-width:345px;justify-content:center;gap:3px}#pxDock :is(input,button,select){padding:6px;font-size:11px}#pxDate{order:6;width:176px}#pxNow{order:7}#pxMore{order:8}#pxHint{font-size:10px;max-width:320px}#pxDetails{max-width:calc(100vw - 24px);max-height:calc(100dvh - 200px)}.side,body .side-tab,#planetLanding{top:126px!important}#resetAngle{top:169px!important}.side{z-index:6}#pxLab{top:125px;max-width:94vw}body:has(#pxDetails:not([hidden])) :is(#planetLanding,#resetAngle){display:none!important}}
-@media(max-width:900px){#pxDetails{margin-top:44px;max-height:calc(100dvh - 230px)}body:has(#pxDetails:not([hidden])) #pxDetails{position:fixed;top:calc(100dvh - 360px);right:0;max-height:230px;margin:0}#pxLab{z-index:8}.si .tg{color:#9599a7}}
+@media(max-width:900px){#pxBar{flex-wrap:wrap;max-width:345px;justify-content:center;gap:3px}#pxDock :is(input,button,select){padding:6px;font-size:11px}#pxDate{order:6;width:176px}#pxNow{order:7}#pxMore{order:8}#pxHint{font-size:10px;max-width:320px}#pxDetails{max-width:calc(100vw - 24px);max-height:calc(100dvh - 200px)}.side,body .side-tab,#planetLanding{top:126px!important}#resetAngle{top:169px!important}.side{z-index:6}body:has(#pxDetails:not([hidden])) :is(#planetLanding,#resetAngle){display:none!important}}
+@media(max-width:900px){#pxDetails{margin-top:44px;max-height:calc(100dvh - 230px)}body:has(#pxDetails:not([hidden])) #pxDetails{position:fixed;top:calc(100dvh - 360px);right:0;max-height:230px;margin:0}.si .tg{color:#9599a7}}
 .side .si .tg{color:#9197a2}.side-grp{color:#acb6c5}
 #pxDetails{overscroll-behavior:contain}
 #pxDock button:disabled{opacity:.5;cursor:default}
