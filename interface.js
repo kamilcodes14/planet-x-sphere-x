@@ -127,7 +127,7 @@ function readings(k){
  if(d.sky){
   lines.push('RA '+d.sky[0].toFixed(4)+'°   Dec '+d.sky[1].toFixed(4)+'°');
   lines.push(d.sky[2]?(d.er?'Host ':'')+'distance  '+fmt(d.sky[2]*3.26156)+' ly':'Distance unavailable · direction only');
-  if(d.er)lines.push(d.year+' · '+d.method,'Radius  '+d.er+' R⊕   a  '+d.au+' AU','Host direction only · phase unknown');
+  if(d.er)lines.push(d.year+' · '+d.method,(d.method==='Radial Velocity'?'Catalogue radius (may be inferred)  ':'Catalogue radius  ')+d.er+' R⊕   a  '+d.au+' AU','Host direction only · phase unknown');
   if(d.spec)lines.push('Spectrum  '+d.spec+'   V '+d.mag);
   if(d.const)lines.push(d.const+' · '+d.kind)
  }
@@ -138,7 +138,7 @@ function readings(k){
 window.pxContext=()=>[info[selected]?.[1],new Date(sim).toISOString(),readings(selected),source(catalogue[selected])].join(' | ');
 function research(q){
  const name=info[selected][1];details.hidden=true;ui('pxMore').textContent='Data ▾';
- window.dispatchEvent(new CustomEvent('planetx:body-selected',{detail:{name,prompt:q==='papers'?'Find research papers on '+name:q+' '+window.pxContext()+' Cite sources. Distinguish model estimates from observations.'}}))
+ window.dispatchEvent(new CustomEvent('planetx:body-selected',{detail:{name,action:q==='papers'?'papers':q.startsWith('Identify')?'gap':q.startsWith('Review')?'evidence':'overview',prompt:q==='papers'?'Find research papers on '+name:q+' '+window.pxContext()+' Cite sources. Distinguish model estimates from observations.'}}))
 }
 ui('pxAsk').onclick=()=>research('Explain this target and its measurements.');
 ui('pxPapers').onclick=()=>research('papers');
@@ -202,3 +202,9 @@ function distributeLabels(){
   tag.style.visibility=hide?'hidden':'visible';if(!hide)used.push({x,y,w})
  }
 }
+
+// Snapshot at submission so queued questions cannot silently switch objects.
+window.pxTarget=(key=selected)=>{
+ const d=catalogue[key],name=info[key]?.[1]||d?.n;
+ return {key,name,d,guide:info[key]?.[2],time:new Date(sim).toISOString(),summary:readings(key),source:source(d),method:model(key,d)}
+};

@@ -3,8 +3,8 @@ const base='https://aqblctjucyxqjmylojgc.supabase.co';
 module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','private, no-store');
  const fail=(code,detail)=>res.status(code).json({detail});
- const origins=[process.env.VERCEL_URL,process.env.VERCEL_BRANCH_URL].filter(Boolean).map(host=>'https://'+host);
- if(req.method!=='POST'||!origins.includes(req.headers.origin)||req.headers.origin!=='https://'+req.headers.host)return fail(403,'Use the official Planet X preview URL.');
+ const origins=['planet-x-sphere-x.vercel.app',process.env.VERCEL_URL,process.env.VERCEL_BRANCH_URL].filter(Boolean).map(host=>'https://'+host);
+ if(req.method!=='POST'||!origins.includes(req.headers.origin)||req.headers.origin!=='https://'+req.headers.host)return fail(403,'Use the official Planet X URL.');
  const path=req.query.action;
  if(!['research','paper-discovery','space-data'].includes(path)||typeof req.body!=='object'||!req.body||JSON.stringify(req.body).length>16000)return fail(400,'Invalid request.');
  const {authorization,apikey}=req.headers;

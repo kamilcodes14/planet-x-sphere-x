@@ -26,17 +26,15 @@ change("select('planetx');loading", "select('earth');loading");
 change('fly-.02','fly-delta*.85');
 change('controls.target.lerp(o.position,.08);camera.position.lerp(_o.copy(o.position).add(off),.08);','const ease=fly===0?1:1-Math.exp(-delta*5);controls.target.lerp(o.position,ease);camera.position.lerp(_o.copy(o.position).add(off),ease);');
 change('class="sm-note">Connected to SpaceMind AI · Research · Live space data','class="sm-note" id="net">Guest research · Connects on request');
-change('var selected=skipFocus?null:focusScene(v);',"var selected=null;if(!skipFocus&&/^(?:show me|go to|focus|zoom to) /i.test(v)){selected=focusScene(v);if(selected){add('bot','SpaceMind','Viewing '+selected);return}} if(!skipFocus&&!/^(find|search|show).*papers/i.test(v)) v+='\\nObservatory context: '+window.pxContext();");
-change('if(!v||busy)return;', "if(!v)return;if(busy){queued=[v,skipFocus,planetCacheKey];return;}");
-change('var client=null,chatId=null','var queued=null,client=null,chatId=null');
-change('async function initialize(){',read('connect.js')+'\n async function initialize(){');
+change('async function initialize(){', read('connect.js')+'\n async function initialize(){');
 change('detectSessionInUrl:false','detectSessionInUrl:false},global:{fetch:timedFetch');
-change('await initialize();',"netState('Connecting as guest…');await initialize();");
-change('if(result){pending', "if(result){netState('Saved overview · up to 7 days old');pending");
-change("renderResult(result,pending);","if(!pending.textContent.includes('saved planet'))netState('Connected · SpaceMind guest');renderResult(result,pending);");
-change("}catch(e){pending.querySelector", "}catch(e){ready=null;netState('Unavailable · retry or open SpaceMind');var retry=document.createElement('button');retry.textContent='Retry';retry.onclick=()=>{retry.remove();send(v,true,planetCacheKey)};pending.appendChild(retry);pending.querySelector");
-change("go.textContent='Send';inp.focus();","go.textContent='Send';if(queued){var next=queued;queued=null;send(...next)}");
-change("I’m connected to the SpaceMind research engine. Ask about planets, astronomy, research papers, or live space data.","Choose an object, then ask about its orbit, evidence or research papers. Guest access starts with your first question.");
+const first=s.indexOf('async function discovery(q)'),last=s.indexOf('function toggle(open)',first);
+if(first<0||last<0)throw Error('Cannot locate chat transport');
+s=s.slice(0,first)+read('spacemind.js')+'\n'+s.slice(last);
+change(/window\.addEventListener\('planetx:body-selected'.*?\n/, "window.addEventListener('planetx:body-selected',onTarget);\n");
+change("send(query,true);","send(query,true,'',null,'feed:'+Array.from(dataMenu.querySelectorAll('[data-space-query]')).indexOf(action));");
+change("I’m connected to the SpaceMind research engine. Ask about planets, astronomy, research papers, or live space data.","Select an object and ask about its orbit or evidence. Guest research connects on demand.");
+change("send(q);","send(q,false,'',holder._target);");
 put('index.html',s);
 for(const [name,path] of Object.entries(require('./vendor.json'))){
  let bytes=fs.readFileSync(path);put('vendor/'+name,bytes)
