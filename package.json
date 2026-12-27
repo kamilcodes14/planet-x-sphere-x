@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "scripts": {
+    "build": "node build.cjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.121.0",
+    "astronomy-engine": "2.1.19",
+    "three": "0.128.0"
+  }
+}

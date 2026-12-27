@@ -1,0 +1,12 @@
+{
+  "CopyShader.js": "node_modules/three/examples/js/shaders/CopyShader.js",
+  "EffectComposer.js": "node_modules/three/examples/js/postprocessing/EffectComposer.js",
+  "LuminosityHighPassShader.js": "node_modules/three/examples/js/shaders/LuminosityHighPassShader.js",
+  "OrbitControls.js": "node_modules/three/examples/js/controls/OrbitControls.js",
+  "RenderPass.js": "node_modules/three/examples/js/postprocessing/RenderPass.js",
+  "ShaderPass.js": "node_modules/three/examples/js/postprocessing/ShaderPass.js",
+  "UnrealBloomPass.js": "node_modules/three/examples/js/postprocessing/UnrealBloomPass.js",
+  "astronomy.browser.min.js": "node_modules/astronomy-engine/astronomy.browser.min.js",
+  "supabase.js": "node_modules/@supabase/supabase-js/dist/umd/supabase.js",
+  "three.min.js": "node_modules/three/build/three.min.js"
+}

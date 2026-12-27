@@ -1,0 +1,1 @@
+{"buildCommand":"node build.cjs","outputDirectory":"public","functions":{"api/guest.js":{"maxDuration":60},"api/vector.js":{"maxDuration":25}}}

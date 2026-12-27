@@ -1,0 +1,21 @@
+<div id="pxDock">
+ <div id="pxBar">
+ <button id="pxPlay" aria-label="Pause simulation">Ⅱ</button>
+ <select id="pxSpeed" aria-label="Time speed"><option value="1">Real time</option><option value="3600">1 h/s</option><option value="86400">1 d/s</option><option value="604800">7 d/s</option><option value="2592000">30 d/s</option></select>
+ <input type="datetime-local" id="pxDate" min="1900-01-01T00:00" max="2099-12-31T23:59" aria-label="UTC date and time"><button id="pxNow">Now</button>
+ <button id="pxHome" aria-label="Reset view">Reset</button><button id="pxMore">Data ▾</button>
+ </div>
+ <div id="pxHint"></div>
+ <section id="pxDetails" hidden>
+ <div class="pxRow"><b id="pxTitle"></b><button id="pxClose" aria-label="Close data">×</button></div>
+ <div id="pxNumbers"></div>
+ <div class="pxRow"><button id="pxAsk">Ask SpaceMind</button><button id="pxPapers">Papers</button><a id="pxSource" target="_blank" rel="noopener">Source ↗</a></div>
+ <div class="pxRow"><button id="pxCheck">Get JPL position</button><button id="pxSnapshot">JPL snapshot</button></div>
+ <div id="pxResult" role="status"></div>
+ <div class="pxRow"><label>Distance to <select id="pxCompare"></select></label><span id="pxDistance"></span></div>
+ <div class="pxRow"><button id="pxLabels">Labels</button><button id="pxPaths">Orbits</button><button id="pxTour">Tour</button><a href="https://spacemind-frontend.vercel.app/" target="_blank" rel="noopener">Workspace ↗</a></div>
+ <div class="pxRow"><button id="pxEvidence">Evidence</button><button id="pxGap">Research gaps</button><button id="pxExport">Export</button></div>
+ <details><summary>Methods &amp; credits</summary><p>UTC clock · J2000 ecliptic · geometric vectors. From 1 Dec 2026 to 1 Apr 2027 the eight planets, Pluto and seven moons use JPL Horizons state vectors with cubic Hermite interpolation. This interval uses TT ≈ TDB and TT − UTC = 69.184 s. Other dates use Astronomy Engine or the stated model. Selected small bodies use unperturbed JPL SBDB elements. Gravity and escape speed assume a spherical body. Most satellites use approximate JPL mean elements without precession. Artwork, stars in the backdrop and spacecraft models are illustrative. The snapshot uses JPL vectors where available for 27 Dec 2026 00:00 TDB.</p>
+ <p>Sky positions use J2000 catalogue directions on a display sphere. Exoplanets share their host coordinates. Stars from <a href="https://github.com/astronexus/HYG-Database" target="_blank">HYG v4.1</a> adapted under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank">CC BY-SA 4.0</a>. Data also from JPL and NASA Exoplanet Archive.</p></details>
+ </section>
+</div>
