@@ -24,6 +24,7 @@ async function verify(){
  const bad={title:'Emission lines in young stellar objects',url:'https://example.org/other'};
  const r=context.trimAnswer({answer:'Ice【2†L12-L18】.',citations:[bad,good,good]},t);
  assert.equal(r.citations.length,1);assert.equal(r.answer,'Ice[1].');
+ assert.equal(context.trimAnswer({answer:'Ice (sources 1, 2). Ice (source 1).',citations:[bad,good]},t).answer,'Ice [1]. Ice.');
  assert.equal(context.relevant(bad,t),false);
  assert.equal(context.relevant({title:'Political history of Europa'},t),false);
  assert.equal(context.relevant({title:'Ross 128 b spectroscopy'}, {key:'exo39',name:'Ross 128 b',d:context.values.exo39}),true);

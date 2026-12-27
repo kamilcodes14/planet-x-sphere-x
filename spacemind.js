@@ -148,6 +148,7 @@ async function live(kind,t,q){
   if(lines.length===1)throw Error('No timestamped measurements');
   lines.push('Times refer to observations in the returned feeds, not forecasts.')
  }else{
+  if(kind==='mast'&&data.links)for(const [name,url] of data.links)citations.push(ref(name,url));
   if(kind==='mast')lines.push(t.name+' · 0.05° cone around '+params.ra+'°, '+params.dec+'°');
   if(kind==='asteroids')lines.push('Near-Earth approaches over seven UTC dates. Hazard classification is not an impact prediction.');
   if(kind==='horizons')lines.push(t.name+' · heliocentric ICRF · '+params.epoch);
@@ -177,10 +178,13 @@ function trimAnswer(data,t){
  const citations=Array.isArray(data.citations)?data.citations:[],out=[],used=new Map();
  const mapIndex=n=>{
   const c=citations[Number(n)-1];if(!c||!relevant(c,t)||!unique([c]).length)return '';
-  const key=clean(titleOf(c));if(!used.has(key)){if(out.length>=8)return '';used.set(key,out.push(c))}
+  const key=clean(titleOf(c));
+  const i=out.findIndex(row=>unique([row,c]).length===1);
+  if(i>=0)return '['+(i+1)+']';
+  if(!used.has(key)){if(out.length>=8)return '';used.set(key,out.push(c))}
   return '['+used.get(key)+']'
  };
- const answer=String(data.answer||'').replace(/【(\d+)[^】]*】|\[(\d+)\]/g,(_,a,b)=>mapIndex(a||b)).replace(/\*\*/g,'').trim();
+ const answer=String(data.answer||'').replace(/\(sources?\s*([\d,\s&]+)\)|\[([0-9]+(?:\s*,\s*[0-9]+)+)\]/gi,(_,a,b)=>(a||b).match(/\d+/g)?.map(n=>'【'+n+'】').join('')||'').replace(/【(\d+)[^】]*】|\[(\d+)\]/g,(_,a,b)=>mapIndex(a||b)).replace(/\*\*/g,'').replace(/ +([.,;])/g,'$1').trim();
  const links=unique([...out,...citations.filter(c=>relevant(c,t))]);
  const warnings=[...(data.warnings||[])];
  if(links.length<citations.length)warnings.unshift('Only distinct target-matched links are shown. Verify claims against the sources.');
@@ -250,9 +254,9 @@ function send(v,skipFocus=false,key='',target=null,action='chat'){
  if(!v)inp.value='';
  const paper=/^(?:(?:find|search|show)(?: me)?(?: for)? )?(?:research |arxiv )?papers?\b/i.test(q);
  const hit=!skipFocus?identify(q):null;
- if(!skipFocus&&/^(reset|reset view)$/i.test(q)){document.getElementById('pxHome').click();add('bot','SpaceMind','Camera reset.');return}
+ if(!skipFocus&&/^(reset|reset view)$/i.test(q)){document.getElementById('pxHome').click();netState('Navigation');add('bot','SpaceMind','Camera reset.');return}
  if(!skipFocus&&!paper&&/^(?:go to|zoom to|focus(?: on)?|show me) /i.test(q)&&hit&&clean(q).replace(/^(go to|zoom to|focus on|focus|show me) (the )?/,'')===hit.n){
-  hit.b.click();add('bot','SpaceMind','Viewing '+hit.b.querySelector('.nm').textContent);return
+  hit.b.click();netState('Navigation');add('bot','SpaceMind','Viewing '+hit.b.querySelector('.nm').textContent);return
  }
  const scene=window.pxTarget();
  if(sceneKey!==scene.key){sceneKey=scene.key;chatTopic=null}
