@@ -21,9 +21,10 @@ change('let lastTour=0;', read('ephemeris.js')+'\nconst samples='+JSON.stringify
 change('if(running){elapsed+=.004;', 'const delta=stepClock();if(running){elapsed+=delta*.24;');
 change("window.dispatchEvent(new CustomEvent('planetx:body-selected',{detail:{name:document.getElementById('name').textContent}}));","");
 change('place();voyUpdate();','place();voyUpdate();updateSystem();');
-change('controls.update();bhGuard();labels();','controls.update();if(!physical)bhGuard();labels();drawHUD();');
+change('controls.update();bhGuard();labels();','controls.update();if(!physical)bhGuard();labels();distributeLabels();drawHUD();');
 change("select('planetx');loading", "select('earth');loading");
-change('fly-.02','fly-delta*1.2');
+change('fly-.02','fly-delta*.85');
+change('controls.target.lerp(o.position,.08);camera.position.lerp(_o.copy(o.position).add(off),.08);','const ease=fly===0?1:1-Math.exp(-delta*5);controls.target.lerp(o.position,ease);camera.position.lerp(_o.copy(o.position).add(off),ease);');
 change("if(name==='voyager1')voyStart();","if(name==='voyager1'&&!physical)voyStart();");
 change('class="sm-note">Connected to SpaceMind AI · Research · Live space data','class="sm-note" id="net">Guest research · Connects on request');
 change('var selected=skipFocus?null:focusScene(v);',"var selected=null;if(!skipFocus&&/^(?:show me|go to|focus|zoom to) /i.test(v)){selected=focusScene(v);if(selected){add('bot','SpaceMind','Viewing '+selected);return}} if(!skipFocus&&!/^(find|search|show).*papers/i.test(v)) v+='\\nObservatory context: '+window.pxContext();");

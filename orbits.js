@@ -1,8 +1,9 @@
 // Inertial vectors are AU, ecliptic J2000. Only project() changes their scale.
 const A=window.Astronomy,V=THREE.Vector3,auKm=149597870.7,rad=Math.PI/180,day=86400000,
  eqRot=A.Rotation_EQJ_ECL(),elById=id=>document.getElementById(id),entries=Object.entries(catalogue);
+const speeds={};
 let physical=false,sim=Date.now(),rate=1,previousClock=performance.now(),pinned={},snap=false,pathsOn=true;
-const positions={},localPos={},tracks=[],units=10,axes={},labelsFor=new Map(),originalChildren=scene.children.slice();
+const positions={},localPos={},tracks=[],units=10,axes={},originalChildren=scene.children.slice();
 function stepClock(){
  const now=performance.now(),dt=Math.max(0,(now-previousClock)/1000);previousClock=now;
  if(running&&!document.hidden)sim+=dt*1000*rate;
@@ -65,12 +66,15 @@ function updateSystem(){
   else if(d.parent&&gal[k])v=ecliptic(gal[k]);
   else if(d.el)v=kepler(d,jd);
   const series=sampleJPL(samples[d.id],jd);d.interpolated=!!series;const fixed=pinned[k]||series;
+  if(fixed)speeds[k]=Math.hypot(...fixed.slice(3))*auKm/86400;
+  else if(d.el&&!d.parent)speeds[k]=Math.sqrt(1.32712440018e11/auKm*(2/v.length()-1/d.el[0]));
+  else delete speeds[k];
   if(fixed)v=new V(fixed[0],fixed[2],-fixed[1]);
   if(!v){if(d.added)o.position.set(280,140,120);o.visible=!physical&&(!d.added||selected===k);delete positions[k];delete localPos[k];continue}
   localPos[k]=v;positions[k]=d.parent?positions[d.parent].clone().add(v):v;
   const knownSize=d.r&&o.userData.r;
   o.visible=!physical||!!knownSize;
-  if(physical&&!knownSize&&k===selected)o.visible=false;
+  
   const factor=physical&&knownSize?units*d.r/(auKm*o.userData.r):1;
   o.scale.copy(backupScale[k]).multiplyScalar(factor);
   o.position.copy(project(v,d));if(d.parent){

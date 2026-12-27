@@ -1,6 +1,7 @@
 const ui=elById, list=document.querySelector('.side-list'),details=ui('pxDetails'),initialVisibility=new Map(originalChildren.map(o=>[o,o.visible]));
 let serial=37,group='',lastPaint=0,requestNo=0;
 const skyColors=[0x89dfff,0xc0c7ff,0xffdfb0,0xff975f,0xcba3ff];
+const iceMap=tex(512,256,rock([[51,59,71],[143,150,160],[232,240,247]],5,12)),stoneMap=tex(256,128,rock([[50,39,30],[130,115,100],[185,168,135]],5,17));
 const miniGeo=new THREE.SphereGeometry(1,36,24),rockGeo=new THREE.IcosahedronGeometry(1,1);
 function addVisual(k,d){
  let ob=new THREE.Group(),r=d.sky?5:d.g==='Moon'?.58:.8;
@@ -8,7 +9,7 @@ function addVisual(k,d){
   const tint=skyColors[serial%5];
   ob.position.copy(skyDir(d.sky[0],d.sky[1])).multiplyScalar(1120);
   if(d.g==='Exoplanet'){
-   const mat=new THREE.MeshStandardMaterial({map:tex(256,128,rock([[26,38,52],[66,108,144],[195,176,142]],4,8)),emissive:tint,emissiveIntensity:.13});
+   const mat=new THREE.MeshStandardMaterial({map:d.er>3?iceMap:stoneMap,color:tint,emissive:tint,emissiveIntensity:.15});
    ob.add(new THREE.Mesh(miniGeo,mat));ob.children[0].scale.setScalar(r)
   }else{
    const glowDisc=glow(dot,tint,22);ob.add(glowDisc);
@@ -19,7 +20,8 @@ function addVisual(k,d){
   ob.add(new THREE.Mesh(new THREE.BoxGeometry(1,.75,1),new THREE.MeshStandardMaterial({color:0xe8bc68,emissive:0x534022})),new THREE.Mesh(new THREE.BoxGeometry(4,.1,.75),new THREE.MeshStandardMaterial({color:0x3875b1,emissive:0x192b52})));
   ob.position.set(280,140,120);r=2;
  }else{
-  const m=new THREE.Mesh(d.g==='Moon'?miniGeo:rockGeo,new THREE.MeshStandardMaterial({color:skyColors[serial%5],roughness:1,flatShading:d.g!=='Moon',emissive:0x17191d}));
+  const ice=d.g==='Moon'||d.g==='Outer';
+  const m=new THREE.Mesh(d.g==='Moon'?miniGeo:rockGeo,new THREE.MeshStandardMaterial({map:ice?iceMap:stoneMap,color:ice?0xdaedff:0xe8d4b9,roughness:1,flatShading:d.g!=='Moon',emissive:0x17191d}));
   m.scale.setScalar(r);ob.add(m)
  }
  ob.name=k;ob.userData={r};objects[k]=ob;scene.add(ob);selectables.push(ob);d.added=true;
@@ -123,10 +125,15 @@ function readings(k){
  if(!d)return lines[0]+'\n'+(info[k]?.[2]||'');
  if(v){
   lines.push((d.parent?catalogue[d.parent].n:'Sun')+' distance  '+(d.parent?fmt(v.length()*auKm,7)+' km':fmt(v.length(),8)+' AU'));
+  if(speeds[k])lines.push('Speed  '+fmt(speeds[k],6)+' km/s');
   if(k!=='sun')lines.push('Solar flux  '+fmt(1361/positions[k].lengthSq())+' W/m²');
   lines.push('J2000 XYZ · AU\n'+[v.x,-v.z,v.y].map(x=>x.toPrecision(6)).join('  '))
  }
  if(d.r)lines.push('Radius  '+fmt(d.r,6)+' km');
+ if(d.g==='Solar'||k==='moon'){
+  const gm=A.MassProduct(d.n)*auKm**3/86400**2;
+  lines.push('Gravity  '+fmt(1000*gm/d.r**2)+' m/s² · Escape '+fmt(Math.sqrt(2*gm/d.r))+' km/s')
+ }
  if(d.p)lines.push('Orbit  '+fmt(d.p,6)+' days');
  if(d.spin)lines.push('Spin  '+fmt(Math.abs(d.spin)*24,6)+' h'+(d.spin<0?' · retrograde':''));
  if(d.el)lines.push('a  '+fmt(d.el[0],6)+' AU   e  '+fmt(d.el[1],5));
@@ -138,6 +145,7 @@ function readings(k){
   if(d.const)lines.push(d.const+' · '+d.kind)
  }
  if(d.g==='Mission'&&!v)lines.push('Use JPL for date-specific coverage. No measured location is implied.');
+ if(d.added&&!d.sky)lines.push('Illustrative geometry');
  if(physical&&!d.r)lines.push('Position only · physical size unavailable');
  return lines.join('\n')
 }
@@ -176,7 +184,7 @@ function drawHUD(){
  if(performance.now()-lastPaint<180&&lastPaint)return;lastPaint=performance.now();
  const d=catalogue[selected],time=new Date(sim).toISOString();
  if(document.activeElement!==ui('pxDate'))ui('pxDate').value=time.slice(0,16);
- ui('pxPlay').textContent=running?'Ⅱ':'▶';
+ ui('pxPlay').setAttribute('aria-label',running?'Pause simulation':'Resume simulation');ui('pxPlay').textContent=running?'Ⅱ':'▶';
  ui('pxHint').textContent=(physical?'True sizes & distances':'Compressed view')+' · '+time.slice(11,19)+' UTC · '+(info[selected]?.[1]||'')+(snap?' · JPL mix':'');
  if(details.hidden)return;
  ui('pxTitle').textContent=info[selected]?.[1];ui('pxNumbers').textContent=readings(selected);
@@ -189,12 +197,36 @@ function drawExperiment(){
  c.clearRect(0,0,540,280);
  if(![m,q,a,e,i].every(Number.isFinite)||!Array.from(ui('pxLab').querySelectorAll('input')).every(x=>x.validity.valid)){ui('labRead').textContent='Enter values within the indicated limits.';return}
  const mu=1.32712440018e11*m+398600.4355*q,P=2*Math.PI*Math.sqrt((a*auKm)**3/mu)/86400;
- const t=performance.now()/15000%1,orbit={el:[a,e,i,0,0,0,0],p:P},v=kepler(orbit,t*P);
+ const t=elapsed/3.6%1,orbit={el:[a,e,i,0,0,0,0],p:P},v=kepler(orbit,t*P);
  c.strokeStyle='#79b9da';c.beginPath();
  for(let j=0;j<=240;j++){let f=2*Math.PI*j/240;c.lineTo(270+127*Math.cos(f),140+127*Math.sqrt(1-e*e)*Math.sin(f)*Math.cos(i*rad))}c.stroke();
  for(const [x,y,color,r] of [[270+127*e,140,'#ffd08b',7],[270+127*(v.x/a+e),140-127*v.z/a,'#91ebff',5]]){c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
  const dist=v.length()*auKm,speed=Math.sqrt(mu*(2/dist-1/(a*auKm)));
- ui('labRead').textContent='Period '+fmt(P/365.25,5)+' yr · '+fmt(v.length())+' AU\nSpeed '+fmt(speed)+' km/s · Escape '+fmt(Math.sqrt(2*mu/dist))+' km/s\nSpecific energy '+fmt(speed*speed/2-mu/dist)+' km²/s²\nAngular momentum '+fmt(Math.sqrt(mu*a*auKm*(1-e**2)))+' km²/s'
+ const gr=6*Math.PI*mu/(a*auKm*(1-e*e)*299792.458**2)*206264.806;
+ ui('labRead').textContent='Period '+fmt(P/365.25,5)+' yr · '+fmt(v.length())+' AU\nSpeed '+fmt(speed)+' km/s · Escape '+fmt(Math.sqrt(2*mu/dist))+' km/s\nSpecific energy '+fmt(speed*speed/2-mu/dist)+' km²/s²\nAngular momentum '+fmt(Math.sqrt(mu*a*auKm*(1-e**2)))+' km²/s\nRelative acceleration '+fmt(1000*mu/dist**2)+' m/s²\nGR periapsis advance ≈ '+fmt(gr)+'″ per orbit'
 }
 updateSystem();orbitPaths();
 window.addEventListener('resize',()=>{if(innerWidth<901)document.body.classList.add('side-off')});
+// Prioritise the chosen body and suppress overlapping labels on small displays.
+const targetTag=document.createElement('div');ui('labels').append(targetTag);
+function distributeLabels(){
+ const chosen=objects[selected],d=catalogue[selected];
+ targetTag.style.display='none';
+ if(showLab&&chosen&&(d?.added||physical)&&(!physical||positions[selected])){
+  const p=chosen.position.clone().project(camera);
+  if(Math.abs(p.x)<1&&Math.abs(p.y)<1&&Math.abs(p.z)<1){
+   targetTag.textContent=(physical&&!d?.r?'⊕ ':'')+info[selected][1];
+   targetTag.style.display='block';targetTag.style.color='#94eaff';
+   targetTag.style.transform='translate('+((p.x+1)*innerWidth/2)+'px,'+((1-p.y)*innerHeight/2-16)+'px) translateX(-50%)'
+  }
+ }
+ const used=[];
+ for(const tag of [targetTag,...Array.from(ui('labels').children).filter(x=>x!==targetTag)]){
+  if(tag.style.display==='none')continue;
+  const transform=tag.style.transform.match(/translate\(([-.\d]+)px,\s*([-.\d]+)px/);
+  if(!transform)continue;
+  const x=+transform[1],y=+transform[2],w=tag.textContent.length*3.8+4;
+  const hide=used.some(a=>Math.abs(a.y-y)<15&&Math.abs(a.x-x)<a.w+w);
+  tag.style.visibility=hide?'hidden':'visible';if(!hide)used.push({x,y,w})
+ }
+}

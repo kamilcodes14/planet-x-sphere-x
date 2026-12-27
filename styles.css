@@ -23,3 +23,8 @@
 @media(max-width:900px){#pxBar{flex-wrap:wrap;max-width:345px;justify-content:center;gap:3px}#pxDock :is(input,button,select){padding:6px;font-size:11px}#pxDate{order:6;width:176px}#pxNow{order:7}#pxMore{order:8}#pxHint{font-size:10px;max-width:320px}#pxDetails{max-width:calc(100vw - 24px);max-height:calc(100dvh - 200px)}.side,body .side-tab,#planetLanding{top:126px!important}#resetAngle{top:169px!important}.side{z-index:6}#pxLab{top:125px;max-width:94vw}body:has(#pxDetails:not([hidden])) :is(#planetLanding,#resetAngle){display:none!important}}
 @media(max-width:900px){#pxDetails{margin-top:44px;max-height:calc(100dvh - 230px)}body:has(#pxDetails:not([hidden])) #pxDetails{position:fixed;top:calc(100dvh - 360px);right:0;max-height:230px;margin:0}#pxLab{z-index:8}.si .tg{color:#9599a7}}
 .side .si .tg{color:#9197a2}.side-grp{color:#acb6c5}
+#pxDetails{overscroll-behavior:contain}
+#pxDock button:disabled{opacity:.5;cursor:default}
+#pxPlay{font-family:system-ui,sans-serif;font-variant-emoji:text}
+body:has(#pxDetails:not([hidden])) #resetAngle{display:none}
+@media(max-width:1120px){body:has(#pxDetails:not([hidden])) #planetLanding{display:none}}
