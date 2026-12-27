@@ -1,0 +1,5 @@
+{
+ "private": true,
+ "scripts": {"build":"node build.cjs"},
+ "dependencies": {"three":"0.128.0","@supabase/supabase-js":"2.121.0"}
+}
