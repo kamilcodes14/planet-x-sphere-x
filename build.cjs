@@ -15,5 +15,24 @@ if(scripts.size!==9||html.includes('cdn.jsdelivr.net')||html.split('class="si"')
 let restored=html;
 for(const [url,tag] of scripts)restored=restored.replace('<script src="'+url+'"></script>',tag);
 if(restored!==source)throw Error('Unexpected change to scene');
-fs.writeFileSync('public/index.html',html);
 for(const dir of ['observatory-source','assets'])fs.cpSync(dir,'public/'+dir,{recursive:true});
+// Keep the scene intact. Restrict connection fixes to the original SpaceMind script.
+const start=html.indexOf('var SUPABASE_URL='),end=html.indexOf('</script>',start);
+let chat=html.slice(start,end);
+function edit(from,to){
+ if(chat.split(from).length!==2)throw Error('SpaceMind integration point missing or duplicated: '+from);
+ chat=chat.replace(from,()=>to)
+}
+edit('async function initialize(){',fs.readFileSync('guest-client.js','utf8')+'\n async function initialize(){');
+edit('detectSessionInUrl:false','detectSessionInUrl:false},global:{fetch:timedFetch');
+edit('var selected=skipFocus?null:focusScene(v);','var selected=skipFocus?null:followQuestion(v);');
+edit("function(e){var detail=e.detail||{},name=detail.name;","function(e){if(focusingFromQuestion)return;var detail=e.detail||{},name=detail.name;");
+edit('if(!v||busy)return;','if(!v)return;if(busy){queuedOverview=[v,skipFocus,planetCacheKey];return;}');
+edit("go.textContent='Send';inp.focus();","go.textContent='Send';if(queuedOverview){var next=queuedOverview;queuedOverview=null;send(...next)}else inp.focus();");
+edit("await initialize();","connectionLabel('Connecting to SpaceMind…');await initialize();");
+edit("if(result){pending","var saved=!!result;if(result){pending");
+edit("renderResult(result,pending);","renderResult(result,pending);connectionLabel(saved?'Saved overview · up to 7 days old':'Connected to SpaceMind AI · Research · Live space data');");
+edit("}catch(e){pending.querySelector","}catch(e){ready=null;connectionLabel('Connection failed · retry');var retry=document.createElement('button');retry.className='sm-chip';retry.textContent='Retry';retry.onclick=function(){retry.remove();send(v,true,planetCacheKey)};pending.appendChild(retry);pending.querySelector");
+edit('I’m connected to the SpaceMind research engine.', 'SpaceMind connects when you ask a question.');
+edit("var btn=document.getElementById('smBtn')","connectionLabel('SpaceMind AI · Research · Live space data');var btn=document.getElementById('smBtn')");
+fs.writeFileSync('public/index.html',html.slice(0,start)+chat+html.slice(end));
