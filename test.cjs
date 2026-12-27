@@ -8,3 +8,12 @@ for(const d of Object.values(catalog)){
  const diff=Math.hypot(...d.ref.slice(0,3).map((x,i)=>x-[v.x,v.y,v.z][i]));
  console.log(d.n,'offset in km',Math.round(diff*149597870.7));assert(diff/v.Length()<1e-4);
 }
+const sampleJPL=require('./ephemeris.js');
+for (const d of Object.values(catalog)){
+ if(!require('fs').existsSync('./states/'+d.id+'.json'))continue;
+ const series=require('./states/'+d.id+'.json');
+ assert.equal(sampleJPL(series,2461375),null);
+ const v=sampleJPL(series,2461401.5);
+ const delta=Math.hypot(...v.map((x,i)=>x-d.ref[i]))*149597870.7;
+ console.log(d.n,'JPL reference difference km',delta);assert(delta<0.01)
+}

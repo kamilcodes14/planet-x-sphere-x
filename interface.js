@@ -34,7 +34,7 @@ for(const [k,d] of entries){
  backupScale[k]=objects[k].scale.clone();
  if(!d.sky&&d.g!=='Mission')ui('pxCompare').add(new Option(d.n,k))
 }
-ui('pxCompare').value='earth';
+ui('pxCompare').value='moon';
 document.querySelector('.side-foot span').lastChild.textContent=' / '+serial;
 function searchBodies(){
  const q=ui('findBody').value.toLowerCase().trim();
@@ -60,7 +60,7 @@ function zoom(k){
 }
 focus=function(k){
  if(!objects[k]||(physical&&(!catalogue[k]||catalogue[k].sky)))return;
- tour=false;requestNo++;ui('pxResult').textContent='';baseFocus(k);
+ tour=false;if(ui('pxCompare').value===k)ui('pxCompare').value=k==='earth'?'moon':'earth';requestNo++;ui('pxResult').textContent='';baseFocus(k);
  updateSystem();zoom(k);orbitPaths();lastPaint=0;
  if(!ui('pxLab').hidden)return;
  details.hidden=false;ui('pxMore').textContent='Data ▴';details.scrollTop=0;
@@ -112,6 +112,7 @@ function model(k,d){
  if(pinned[k])return 'JPL Horizons · fixed epoch';
  if(!d)return k==='planetx'?'Hypothetical · unconfirmed':'Illustrative placement';
  if(d.sky)return 'Catalogue direction · model artwork';
+ if(d.interpolated)return 'JPL Horizons · interpolated';
  if(d.g==='Mission')return 'Illustrative · no trajectory loaded';
  if(d.parent&&d.el&&![501,502,503,504].includes(d.id))return 'JPL mean elements · approximate phase';
  if(d.des)return 'JPL SBDB · two-body approximation';
@@ -160,7 +161,7 @@ ui('pxSnapshot').onclick=()=>{
 };
 ui('pxCheck').onclick=async()=>{
  const k=selected,d=catalogue[k],seq=++requestNo;if(!d?.id)return;
- running=false;lastPaint=0;const jd=snap?2461401.5:sim/day+2440587.5+69.184/86400;
+ running=false;lastPaint=0;const jd=snap?2461401.5:(sim>=Date.UTC(2017,0)&&sim<Date.UTC(2028,0)?sim/day+2440587.5+69.184/86400:A.MakeTime(new Date(sim)).tt+2451545);
  ui('pxResult').textContent='Checking JPL Horizons…';
  try{
   const r=await fetch('/api/vector?body='+encodeURIComponent(k)+'&jd='+jd.toFixed(8),{signal:AbortSignal.timeout(24000)}),x=await r.json();

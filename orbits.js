@@ -51,7 +51,7 @@ function orbitPaths(){
 }
 const backupScale={},upVector=new V(0,1,0);
 function updateSystem(){
- const time=A.MakeTime(new Date(sim)),jd=time.tt+2451545,gal=A.JupiterMoons(time);
+ const time=A.MakeTime(new Date(sim)),jd=sim/day+2440587.5+69.184/86400,gal=A.JupiterMoons(time);
  orbitLines.forEach(l=>l.visible=false);tracks.forEach(l=>l.visible=pathsOn);
  for(const [k,d] of entries){
   const o=objects[k];if(!o||d.sky)continue;
@@ -64,9 +64,9 @@ function updateSystem(){
   }else if(d.g==='Mission'){v=null}
   else if(d.parent&&gal[k])v=ecliptic(gal[k]);
   else if(d.el)v=kepler(d,jd);
-  const fixed=pinned[k];
+  const series=sampleJPL(samples[d.id],jd);d.interpolated=!!series;const fixed=pinned[k]||series;
   if(fixed)v=new V(fixed[0],fixed[2],-fixed[1]);
-  if(!v){o.visible=!physical&&(!d.added||selected===k);delete positions[k];delete localPos[k];continue}
+  if(!v){if(d.added)o.position.set(280,140,120);o.visible=!physical&&(!d.added||selected===k);delete positions[k];delete localPos[k];continue}
   localPos[k]=v;positions[k]=d.parent?positions[d.parent].clone().add(v):v;
   const knownSize=d.r&&o.userData.r;
   o.visible=!physical||!!knownSize;
@@ -81,6 +81,7 @@ function updateSystem(){
   }
  }
  if(!physical&&window.pxTail)window.pxTail(kepler(catalogue.halley,jd+.05).sub(localPos.halley).normalize());
+ if(!physical){for(const [k,d] of entries)if(d.sky)objects[k].visible=!d.er||k===selected;}
  if(physical){
   for(const o of originalChildren)if(!o.isLight&&!catalogue[o.name]&&!o.isCamera)o.visible=false;
   for(const [k,o] of Object.entries(objects))if(!catalogue[k]||catalogue[k].sky)o.visible=false;
