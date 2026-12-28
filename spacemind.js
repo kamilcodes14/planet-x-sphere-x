@@ -15,13 +15,14 @@ function reference(t){
  const d=t.d;
  if(d?.g==='Exoplanet')return ref('NASA Exoplanet Archive · '+t.name,t.source);
  if(d?.g==='Solar')return ref('JPL · Planetary physical parameters','https://ssd.jpl.nasa.gov/planets/phys_par.html');
+ if(d?.g==='Mission')return ref('NASA JPL Horizons · '+t.name,t.source);
  if(d?.parent)return ref('JPL · Satellite mean elements','https://ssd.jpl.nasa.gov/sats/elem/');
  if(d?.des)return ref('JPL Small-Body Database · '+t.name,t.source);
  return ref(d?.g==='Star'?'HYG stellar catalogue':'Observatory reference · '+t.name,t.source)
 }
 function refs(t){
  const a=[reference(t)];
- if(t.d?.parent)a.push(ref('JPL · Satellite physical parameters','https://ssd.jpl.nasa.gov/sats/phys_par/'));
+ if(t.d?.parent&&t.d.g!=='Mission')a.push(ref('JPL · Satellite physical parameters','https://ssd.jpl.nasa.gov/sats/phys_par/'));
  if(t.d?.g==='Solar'||t.d?.parent)a.push(ref('JPL Horizons · geometric positions','https://ssd.jpl.nasa.gov/horizons/'));
  if(t.key==='mars')a.push(ref('NASA · Mars facts','https://science.nasa.gov/mars/facts/'));
  if(t.key==='europa')a.push(ref('NASA · Europa facts','https://science.nasa.gov/jupiter/moons/europa/facts/'));
@@ -92,6 +93,7 @@ function questionFor(t){
  if(t.key==='europa')return 'Does the CO₂ distribution on Europa track geological terrain after correcting for viewing geometry? Compare spectra of chaos terrain and nearby ice at matched illumination. Spatial association alone cannot establish a transport mechanism.';
  if(t.key==='mars')return 'How much does atmospheric dust bias surface temperature estimates on Mars? Compare orbital thermal measurements against lander data at matching local times across clear and dusty seasons.';
  if(d?.g==='Exoplanet')return 'How stable is the reported '+d.p+'-day period of '+t.name+' across independent observing seasons? Fit each interval separately, check sampling aliases and compare with a stellar-activity model.';
+ if(d?.g==='Mission')return 'How do predicted positions of '+t.name+' compare with later reconstructed trajectories? Check the same epoch and reference frame.';
  if(d?.parent||d?.el||d?.g==='Solar')return 'How well does the orbit model reproduce independent positions of '+t.name+'? Compare predictions with astrometric measurements at matching epochs and reference frames, then test whether residuals vary with orbital phase.';
  if(d?.g==='Star')return 'Do independent astrometric catalogues agree for '+t.name+'? Propagate positions to a common epoch and compare the residuals against the combined uncertainties.';
  return 'Which observations of '+t.name+' constrain the model most strongly? Compare independent data sets after accounting for their resolution and calibration differences.'
@@ -106,7 +108,7 @@ async function scientific(job){
   return {answer:t.name+' · Proposed research question\n\n'+questionFor(t)+'\n\n'+pre,citations:unique([...(handpicked[t.key]||[]),reference(t),...hits]),warnings,label:'Research gaps · proposed test'}
  }
  const e=guide(t);
- const note=t.d?.g==='Exoplanet'?'The position shown belongs to the host star. A catalogue radius may come from a mass–radius relation.':t.d?.parent||t.d?.g==='Solar'?'The orbit and distance are calculated for the selected time. Surface gravity assumes a spherical body.':'The on-screen model is illustrative. Check the catalogue before interpreting its physical properties.';
+ const note=t.d?.g==='Mission'?'JPL states may include predictions. The display exaggerates size and compresses distance.':t.d?.g==='Exoplanet'?'The position shown belongs to the host star. A catalogue radius may come from a mass–radius relation.':t.d?.parent||t.d?.g==='Solar'?'The orbit and distance are calculated for the selected time. Surface gravity assumes a spherical body.':'The on-screen model is illustrative. Check the catalogue before interpreting its physical properties.';
  const observed={mars:'NASA describes geological evidence for water on ancient Mars. Those features alone cannot establish past life.',europa:'The published CO₂ distribution supports an internal carbon source. It does not demonstrate life.',exo39:'The discovery used radial velocities. These measurements constrain a minimum mass and orbital period, without directly measuring the atmosphere.'};
  e.answer+='\n\n'+(observed[t.key]||'')+'\n'+note+'\n\nPaper links are further reading. Catalogue values come from the listed data sources.';
  e.citations=unique([...e.citations,...(handpicked[t.key]||[]),...hits]);e.warnings=warnings;e.label='Evidence · measurements and limits';return e

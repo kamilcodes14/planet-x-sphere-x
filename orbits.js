@@ -52,7 +52,7 @@ function orbitPaths(){
 }
 const backupScale={},upVector=new V(0,1,0);
 function updateSystem(){
- const time=A.MakeTime(new Date(sim)),jd=sim/day+2440587.5+69.184/86400,gal=A.JupiterMoons(time);
+ const time=A.MakeTime(new Date(sim)),jd=sim>=Date.UTC(2017,0)&&sim<Date.UTC(2028,0)?sim/day+2440587.5+69.184/86400:time.tt+2451545,gal=A.JupiterMoons(time);
  orbitLines.forEach(l=>l.visible=false);tracks.forEach(l=>l.visible=pathsOn);
  for(const [k,d] of entries){
   const o=objects[k];if(!o||d.sky)continue;
@@ -65,22 +65,30 @@ function updateSystem(){
   }else if(d.g==='Mission'){v=null}
   else if(d.parent&&gal[k])v=ecliptic(gal[k]);
   else if(d.el)v=kepler(d,jd);
-  const series=sampleJPL(samples[d.id],jd);d.interpolated=!!series;const fixed=pinned[k]||series;
+  const mission=d.g==='Mission';
+  const series=sampleJPL(mission?missionSeries(k,d,jd):samples[d.id],jd);d.interpolated=!!series;const fixed=pinned[k]||series;
   if(fixed)speeds[k]=Math.hypot(...fixed.slice(3))*auKm/86400;
   else if(d.el&&!d.parent)speeds[k]=Math.sqrt(1.32712440018e11/auKm*(2/v.length()-1/d.el[0]));
   else delete speeds[k];
   if(fixed)v=new V(fixed[0],fixed[2],-fixed[1]);
+  if(!v&&mission){
+   o.visible=false;o.position.copy(d.parent?objects.earth.position:objects.sun.position);
+   delete positions[k];delete localPos[k];continue
+  }
   if(!v){if(d.added)o.position.set(280,140,120);o.visible=(!d.added||selected===k);delete positions[k];delete localPos[k];continue}
   localPos[k]=v;positions[k]=d.parent?positions[d.parent].clone().add(v):v;
   o.visible=true;
   o.scale.copy(backupScale[k]);
-  o.position.copy(project(v,d));if(d.parent){
+  if(k==='jwst')o.quaternion.setFromUnitVectors(new V(0,-1,0),positions[k].clone().normalize().negate());
+  o.position.copy(mission?missionPoint(k,v):project(v,d));if(d.parent){
    o.position.add(objects[d.parent].position);
    if(['io','europa','ganymede','callisto','titan','charon','enceladus','triton'].includes(k)){
     o.lookAt(objects[d.parent].position);if(o.userData.mesh)o.userData.mesh.rotation.y=0
    }
   }
  }
+ if(localPos.voyager1)objects.voyager1.lookAt(objects.earth.position);
+ flightPath(jd);
  if(window.pxTail)window.pxTail(kepler(catalogue.halley,jd+.05).sub(localPos.halley).normalize());
  {for(const [k,d] of entries)if(d.sky)objects[k].visible=!d.er||k===selected;}
 }
