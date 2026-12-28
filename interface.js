@@ -54,6 +54,7 @@ ui('findBody').onkeydown=e=>{if(e.key==='Enter')list.querySelector('.si:not([hid
 const baseFocus=focus;
 function zoom(k){
  const d=catalogue[k],o=objects[k];
+ if(d?.g==='Mission'&&!localPos[k])off.set(8,10,30);
  if(d?.added){
   const dist=o.userData.r*5;
   off.set(.3*dist,.4*dist,dist);
@@ -93,6 +94,7 @@ function source(d){
  if(d.g==='Star')return 'https://github.com/astronexus/HYG-Database';
  if(d.sky)return 'https://github.com/mattiaverga/OpenNGC';
  if(d.des)return 'https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr='+encodeURIComponent(d.des);
+ if(d.g==='Mission')return jplURL;
  if(d.parent)return 'https://ssd.jpl.nasa.gov/sats/elem/';
  return jplURL
 }
@@ -102,7 +104,7 @@ function model(k,d){
  if(!d)return k==='planetx'?'Hypothetical · unconfirmed':'Illustrative placement';
  if(d.sky)return 'Catalogue direction · model artwork';
  if(d.interpolated)return 'JPL Horizons · interpolated';
- if(d.g==='Mission')return 'Illustrative · no trajectory loaded';
+ if(d.g==='Mission')return d.loading?'Loading JPL Horizons…':'No trajectory for this time';
  if(d.parent&&d.el&&![501,502,503,504].includes(d.id))return 'JPL mean elements · approximate phase';
  if(d.des)return 'JPL SBDB · two-body approximation';
  return 'Astronomy Engine · calculated'
@@ -131,7 +133,14 @@ function readings(k){
   if(d.spec)lines.push('Spectrum  '+d.spec+'   V '+d.mag);
   if(d.const)lines.push(d.const+' · '+d.kind)
  }
- if(d.g==='Mission'&&!v)lines.push('Use JPL for date-specific coverage. No measured location is implied.');
+ if(d.g==='Mission'){
+  if(!v)lines.push('Spacecraft hidden until coordinates are available. Try Now, the JPL snapshot or a single JPL check.');
+  else{
+   if(d.parent&&k!=='jwst')lines.push('Height above mean Earth radius  '+fmt(v.length()*auKm-6371,5)+' km');
+   lines.push(k==='jwst'?'Earth-relative · path rotates with the Sun–Earth line':d.parent?'Earth-relative · low Earth orbit':'Sun-relative · outbound trajectory');
+   lines.push('Display distances compressed · model size and attitude illustrative')
+  }
+ }
  if(d.added&&!d.sky)lines.push('Illustrative geometry');
  return lines.join('\n')
 }
