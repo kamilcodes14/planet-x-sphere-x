@@ -55,6 +55,7 @@ function updateSky(jd){
  }
  for(const l of exoTracks){
   const k=l.userData.key,d=catalogue[k];l.visible=pathsOn;l.material.opacity=k===selected?.8:.25;
+  objects[k].scale.setScalar(k===selected?.32:.085); // Keep adjacent worlds distinct at compressed distances.
   objects[k].position.copy(exoAnchor.position).add(exoOffset(d,jd))
  }
 }

@@ -55,7 +55,7 @@ const baseFocus=focus;
 function zoom(k){
  const d=catalogue[k],o=objects[k];
  if(d?.g==='Mission'&&!localPos[k])off.set(8,10,30);
- if(d?.er){off.set(8,13,25);return}
+ if(d?.er){off.set(4,10,14);return}
  if(d?.added){
   const dist=o.userData.r*5;
   off.set(.3*dist,.4*dist,dist);
