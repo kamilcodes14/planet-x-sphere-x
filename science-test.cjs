@@ -1,0 +1,31 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const catalog=require('./catalog.json'),tables=require('./tables.cjs'),sample=require('./ephemeris.js');
+const ctx=vm.createContext({rad:Math.PI/180});
+vm.runInContext(fs.readFileSync('sky.js','utf8').split('function skyRadius')[0],ctx);
+const count={};let worst=0;
+for(const [key,d] of Object.entries(catalog)){
+ if(d.sky){
+  const [a,b,r]=d.sky;
+  assert(a>=0&&a<360&&Math.abs(b)<=90&&r>0,key);
+  if(d.er){
+   assert(d.host&&d.p>0&&d.au>0&&(d.ecc??0)>=0&&(d.ecc??0)<1);
+   const xyz=ctx.exoState(d,2461401.5),later=ctx.exoState(d,2461401.5+d.p);
+   assert(Math.hypot(...xyz.map((x,i)=>x-later[i]))<1e-7,key);
+   const radius=Math.hypot(...xyz);
+   assert(radius>=d.au*(1-d.ecc)-1e-10&&radius<=d.au*(1+d.ecc)+1e-10,key)
+  }
+ }else if(key!=='sun'){
+  let s=tables[d.id];
+  if(!s)s=d.g==='Mission'?require('./missions/'+key+'.json'):require('./states/'+d.id+'.json');
+  let r=sample(s,2461401.5);
+  assert(r&&r.every(Number.isFinite),key);
+  const delta=Math.hypot(...r.slice(0,3).map((x,i)=>x-d.ref[i]))*149597870.7;
+  worst=Math.max(worst,delta);assert(delta<.05,key);
+  const start=s.start??2461375.5;
+  assert.equal(sample(s,start-1e-4),null);assert.equal(sample(s,start+s.step*(s.v.length-1)+1e-4),null);
+  for(let j=0;j<s.v.length-1;j++)assert(sample(s,start+(j+.5)*s.step).every(Number.isFinite),key)
+ }
+ count[d.g]=(count[d.g]||0)+1
+}
+assert.equal(Object.keys(tables).length,87);assert.equal(Object.keys(catalog).length,189);assert.equal(count.Exoplanet,40);
+console.log('Reference epoch max offset (km)',worst,count)

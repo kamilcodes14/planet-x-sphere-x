@@ -16,7 +16,8 @@ function reference(t){
  if(d?.g==='Exoplanet')return ref('NASA Exoplanet Archive · '+t.name,t.source);
  if(d?.g==='Solar')return ref('JPL · Planetary physical parameters','https://ssd.jpl.nasa.gov/planets/phys_par.html');
  if(d?.g==='Mission')return ref('NASA JPL Horizons · '+t.name,t.source);
- if(d?.parent)return ref('JPL · Satellite mean elements','https://ssd.jpl.nasa.gov/sats/elem/');
+ if(d?.parent)return ref('JPL Horizons · '+t.name,t.source);
+ if(d?.url)return ref((d.ly?'NASA · ':'Published distance · ')+t.name,t.source);
  if(d?.des)return ref('JPL Small-Body Database · '+t.name,t.source);
  return ref(d?.g==='Star'?'HYG stellar catalogue':'Observatory reference · '+t.name,t.source)
 }
@@ -108,7 +109,7 @@ async function scientific(job){
   return {answer:t.name+' · Proposed research question\n\n'+questionFor(t)+'\n\n'+pre,citations:unique([...(handpicked[t.key]||[]),reference(t),...hits]),warnings,label:'Research gaps · proposed test'}
  }
  const e=guide(t);
- const note=t.d?.g==='Mission'?'JPL states may include predictions. The display exaggerates size and compresses distance.':t.d?.g==='Exoplanet'?'The position shown belongs to the host star. A catalogue radius may come from a mass–radius relation.':t.d?.parent||t.d?.g==='Solar'?'The orbit and distance are calculated for the selected time. Surface gravity assumes a spherical body.':'The on-screen model is illustrative. Check the catalogue before interpreting its physical properties.';
+ const note=t.d?.g==='Mission'?'JPL states may include predictions. The display exaggerates size and compresses distance.':t.d?.g==='Exoplanet'?'The host direction is catalogued. Orbital phase and orientation are model estimates. A catalogue radius may come from a mass–radius relation.':t.d?.parent||t.d?.g==='Solar'?'The orbit and distance are calculated for the selected time. Surface gravity assumes a spherical body.':'The on-screen model is illustrative. Check the catalogue before interpreting its physical properties.';
  const observed={mars:'NASA describes geological evidence for water on ancient Mars. Those features alone cannot establish past life.',europa:'The published CO₂ distribution supports an internal carbon source. It does not demonstrate life.',exo39:'The discovery used radial velocities. These measurements constrain a minimum mass and orbital period, without directly measuring the atmosphere.'};
  e.answer+='\n\n'+(observed[t.key]||'')+'\n'+note+'\n\nPaper links are further reading. Catalogue values come from the listed data sources.';
  e.citations=unique([...e.citations,...(handpicked[t.key]||[]),...hits]);e.warnings=warnings;e.label='Evidence · measurements and limits';return e
@@ -119,6 +120,11 @@ async function live(kind,t,q){
  if(kind==='asteroids'){params.start_date=iso.slice(0,10);params.end_date=new Date(+now+6*86400000).toISOString().slice(0,10)}
  if(kind==='horizons'){
   if(!t.d?.id||t.key==='sun')return {answer:'Choose a Solar System target other than the Sun. The observer is the Sun.',label:'Select a target'};
+  if(t.d.des){
+   const jd=now.getTime()/86400000+2440587.5+69.184/86400;
+   const x=await fetchJSON('/api/vector?body='+encodeURIComponent(t.key)+'&jd='+jd.toFixed(9));
+   return {label:'Science data · horizons',answer:t.name+' · Sun-relative ecliptic J2000 · '+iso+'\nXYZ (km) '+x.v.slice(0,3).map(n=>(n*149597870.7).toFixed(1)).join(', '),citations:[ref('JPL Horizons','https://ssd.jpl.nasa.gov/horizons/')]}
+  }
   Object.assign(params,{target:String(t.d.id),observer:'10',epoch:iso.slice(0,19)+'Z'})
  }
  if(kind==='mast'){
