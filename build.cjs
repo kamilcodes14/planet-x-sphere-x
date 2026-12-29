@@ -55,3 +55,30 @@ put('index.html',s);
 for(const [name,path] of Object.entries(require('./vendor.json'))){
  let bytes=fs.readFileSync(path);put('vendor/'+name,bytes)
 }
+
+// Ship the same five tools as a small, directly addressable page.
+const chatStart=s.indexOf('<button class="sm-btn"'),chatEnd=s.indexOf('<div id="aresOv"',chatStart);
+if(chatStart<0||chatEnd<0)throw Error('Missing chat shell');
+const chat=s.slice(chatStart,chatEnd).replace('<script src="./vendor/supabase.js">','<script defer src="./vendor/supabase.js">');
+const sourceHelper=read('interface.js').split('const jplURL=')[1].split('const fmt=')[0];
+put('explore.html',`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Planet X · Explore</title><style>${s.slice(s.indexOf('<style>')+7,s.indexOf('</style>'))}
+${read('styles.css')}
+body{background:radial-gradient(ellipse at 50% 30%,#112339,#02050d 78%);display:grid;place-items:center}
+#quick{width:min(90vw,460px);line-height:1.7;font-size:15px;padding:26px;border:1px solid #ffffff26;border-radius:18px;background:#090e19}
+#quick p{white-space:pre-line;color:#b5c6db}#quick a{color:#98e7ff;margin-right:15px}
+#quick button{font-size:16px;padding:10px 22px;margin-right:10px}
+#quick #name{font-size:26px;position:static;display:block}
+</style></head><body><div id="quick"><small>PLANET X &nbsp; / &nbsp; 27 DEC 2026 · 00:00 TDB</small>
+<strong id="name">Earth</strong><p id="quickDetails"></p><button id="pxExplore">Explore</button><a id="targetLink" target="_blank" rel="noopener">Source</a><a href="/">3D view</a></div>
+<div hidden id="quickTargets"><button id="pxMore"></button><button id="pxHome"></button></div>
+<script>(()=>{const catalogue=${read('catalog.json')},replayTracks=${read('tracks.json')};
+const jplURL=${sourceHelper}
+${read('quick.js')}
+${read('discovery.js')}
+${read('explore.js')}
+const routes=['photon','gravity','missions','research','timeline'];
+function openTool(){tab=Math.max(0,routes.indexOf(location.hash.slice(1)));ui('pxExplore').click()}
+window.addEventListener('hashchange',openTool);
+window.addEventListener('quick-launch',openTool);
+})();</script>${chat}<script>window.dispatchEvent(new Event('quick-launch'))</script></body></html>`);
