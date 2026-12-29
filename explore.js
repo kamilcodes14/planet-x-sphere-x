@@ -198,6 +198,7 @@ function researchDesk(){
 }
 const modes=[['Photon journey',photon],['Gravity experiment',gravity],['Mission replay',replay],['SpaceMind',researchDesk],['Discovery timeline',timeline]];
 function changeMode(i){
+ if(i===0&&ui('lightLaunch')){lab.close();lightTrip.start();return}
  tab=i;cancelAnimationFrame(frame);playing=false;
  Array.from(nav.children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
  heading.textContent=modes[i][0];bar.replaceChildren();out.replaceChildren();note.replaceChildren();stats.replaceChildren();
@@ -205,6 +206,6 @@ function changeMode(i){
  lab.querySelector('main').scrollTop=0;modes[i][1]()
 }
 modes.forEach(([label],i)=>button(nav,label,()=>changeMode(i)));
-ui('pxExplore').onclick=()=>{lab.showModal();changeMode(tab)};
+ui('pxExplore').onclick=()=>{lab.showModal();changeMode(ui('lightLaunch')&&tab===0?1:tab)};
 ui('exClose').onclick=()=>lab.close();
 lab.onclose=()=>{playing=false;cancelAnimationFrame(frame)};
