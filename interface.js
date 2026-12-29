@@ -34,7 +34,7 @@ function addVisual(k,d){
 for(const [k,d] of entries){
  if(!objects[k])addVisual(k,d);
  backupScale[k]=objects[k].scale.clone();
- if(!d.sky&&d.g!=='Mission')ui('pxCompare').add(new Option(d.n,k))
+ ui('pxCompare').add(new Option(d.n,k))
 }
 ui('pxCompare').value='moon';
 document.querySelector('.side-foot span').lastChild.textContent=' / '+serial;
@@ -55,6 +55,7 @@ const baseFocus=focus;
 function zoom(k){
  const d=catalogue[k],o=objects[k];
  if(d?.g==='Mission'&&!localPos[k])off.set(8,10,30);
+ if(d?.er){off.set(4,10,14);return}
  if(d?.added){
   const dist=o.userData.r*5;
   off.set(.3*dist,.4*dist,dist);
@@ -90,23 +91,24 @@ ui('pxTour').onclick=()=>{
 const jplURL='https://ssd.jpl.nasa.gov/horizons/';
 function source(d){
  if(!d)return 'https://science.nasa.gov/universe/';
+ if(d.url)return d.url;
  if(d.g==='Exoplanet')return 'https://exoplanetarchive.ipac.caltech.edu/overview/'+encodeURIComponent(d.n);
  if(d.g==='Star')return 'https://github.com/astronexus/HYG-Database';
  if(d.sky)return 'https://github.com/mattiaverga/OpenNGC';
  if(d.des)return 'https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr='+encodeURIComponent(d.des);
  if(d.g==='Mission')return jplURL;
- if(d.parent)return 'https://ssd.jpl.nasa.gov/sats/elem/';
+ if(d.parent)return jplURL;
  return jplURL
 }
 const fmt=(x,n=4)=>Number(x.toPrecision(n)).toLocaleString('en-US',{maximumSignificantDigits:n});
 function model(k,d){
  if(pinned[k])return 'JPL Horizons · fixed epoch';
  if(!d)return k==='planetx'?'Hypothetical · unconfirmed':'Illustrative placement';
- if(d.sky)return 'Catalogue direction · model artwork';
+ if(d.er)return 'NASA archive · model orbit';
+ if(d.sky)return d.ly?'NASA distance estimate · catalogue direction':'Stellar catalogue · distance estimate';
  if(d.interpolated)return 'JPL Horizons · interpolated';
  if(d.g==='Mission')return d.loading?'Loading JPL Horizons…':'No trajectory for this time';
- if(d.parent&&d.el&&![501,502,503,504].includes(d.id))return 'JPL mean elements · approximate phase';
- if(d.des)return 'JPL SBDB · two-body approximation';
+ if(!localPos[k]&&(d.des||d.g==='Moon'))return d.loading?'Loading JPL Horizons…':'No verified state · use Get JPL position';
  return 'Astronomy Engine · calculated'
 }
 function readings(k){
@@ -125,11 +127,17 @@ function readings(k){
  }
  if(d.p)lines.push('Orbit  '+fmt(d.p,6)+' days');
  if(d.spin)lines.push('Spin  '+fmt(Math.abs(d.spin)*24,6)+' h'+(d.spin<0?' · retrograde':''));
- if(d.el)lines.push('a  '+fmt(d.el[0],6)+' AU   e  '+fmt(d.el[1],5));
+ if(d.el)lines.push((d.des?'SBDB epoch JD '+d.el[6]:'Mean elements')+'\na  '+fmt(d.el[0],6)+' AU   e  '+fmt(d.el[1],5));
  if(d.sky){
-  lines.push('RA '+d.sky[0].toFixed(4)+'°   Dec '+d.sky[1].toFixed(4)+'°');
+  lines.push('Catalogue RA '+d.sky[0].toFixed(4)+'°   Dec '+d.sky[1].toFixed(4)+'°');
   lines.push(d.sky[2]?(d.er?'Host ':'')+'distance  '+fmt(d.sky[2]*3.26156)+' ly':'Distance unavailable · direction only');
-  if(d.er)lines.push(d.year+' · '+d.method,(d.method==='Radial Velocity'?'Catalogue radius (may be inferred)  ':'Catalogue radius  ')+d.er+' R⊕   a  '+d.au+' AU','Host direction only · phase unknown');
+  if(d.er)lines.push(d.year+' · '+d.method,(d.method==='Radial Velocity'?'Catalogue radius (may be inferred)  ':'Catalogue radius  ')+d.er+' R⊕   a  '+d.au+' AU','Host · '+d.host+(d.host==='Kepler-16'?' (binary barycentre)':''),
+    (d.eccBound?'Eccentricity e '+(d.eccBound.type==='upper'?'<':'>')+' '+d.eccBound.value+' (archive limit) · illustrative e = '+d.modelEcc:'e '+(d.ecc??'assumed 0'))+' · inclination '+(d.inc==null?'assumed 90°':d.inc+'°'),
+    d.eccBound?'Instantaneous separation unknown':'Model separation '+fmt(Math.hypot(...exoState(d,sim/day+2440587.5+69.184/86400)),5)+' AU',
+    d.eccBound?'Phase illustrative · orbit shape uncertain':'Phase · '+(d.peri!=null?'periastron estimate':d.transit!=null?'conjunction estimate':'illustrative'),
+    'Node and relative display scale illustrative. No measured 3D position.');
+  if(d.otherPc)lines.push('Published estimate · '+d.sky[2]+' pc'+(k==='hip102098'?' ± 66':' (photometric)'),'HYG alternative · '+fmt(d.otherPc)+' pc');
+  if(d.pm)lines.push('Linear proper motion · J2000 reference');
   if(d.spec)lines.push('Spectrum  '+d.spec+'   V '+d.mag);
   if(d.const)lines.push(d.const+' · '+d.kind)
  }
@@ -154,7 +162,7 @@ ui('pxPapers').onclick=()=>research('papers');
 ui('pxGap').onclick=()=>research('Identify open research questions, uncertainties and testable hypotheses for');
 ui('pxEvidence').onclick=()=>research('Review the evidence for the principal scientific claims about');
 ui('pxExport').onclick=()=>{
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({utc:new Date(sim),body:selected,record:catalogue[selected],model:model(selected,catalogue[selected]),source:source(catalogue[selected]),frame:'Ecliptic J2000, AU, relative to parent or Sun',xyz:localPos[selected]&&[localPos[selected].x,-localPos[selected].z,localPos[selected].y],horizons:pinned[selected]},null,2)],{type:'application/json'}));a.download=selected+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({utc:new Date(sim),body:selected,record:catalogue[selected],model:model(selected,catalogue[selected]),source:source(catalogue[selected]),frame:catalogue[selected]?.sky?'Catalogue direction and distance in pc. Exoplanets use host coordinates.':'Ecliptic J2000, AU, relative to parent or Sun',xyz:localPos[selected]&&[localPos[selected].x,-localPos[selected].z,localPos[selected].y],horizons:pinned[selected]},null,2)],{type:'application/json'}));a.download=selected+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
 };
 ui('pxSnapshot').onclick=()=>{
  changeDate(Date.UTC(2026,11,26,23,58,50,816),false);snap=true;
@@ -183,8 +191,15 @@ function drawHUD(){
  if(details.hidden)return;
  ui('pxTitle').textContent=info[selected]?.[1];ui('pxNumbers').textContent=readings(selected);
  ui('pxSource').href=source(d);ui('pxCheck').disabled=!d?.id||d.id===10;
- const v=positions[selected],u=positions[ui('pxCompare').value];
- ui('pxDistance').textContent=v&&u?fmt(v.distanceTo(u)*auKm,7)+' km':'Unavailable';
+ ui('pxDistance').textContent=window.pxSeparation(selected,ui('pxCompare').value);
+}
+window.pxSeparation=(selected,other)=>{
+ const d=catalogue[selected],v=positions[selected],u=positions[other];
+ const pc=k=>skyVectors[k]||positions[k]?.clone().multiplyScalar(Math.PI/648000);
+ const one=pc(selected),two=pc(other);
+ return v&&u?fmt(v.distanceTo(u)*auKm,7)+' km':one&&two?
+  (selected!==other&&d?.host&&d.host===catalogue[other]?.host?'Shared host · separation unknown':
+   '≈ '+fmt(one.distanceTo(two)*3.26156,3)+' ly'+(d?.host||catalogue[other]?.host?' (host)':'')):'Unavailable';
 }
 updateSystem();orbitPaths();
 window.addEventListener('resize',()=>{if(innerWidth<901)document.body.classList.add('side-off')});
@@ -193,7 +208,7 @@ const targetTag=document.createElement('div');ui('labels').append(targetTag);
 function distributeLabels(){
  const chosen=objects[selected],d=catalogue[selected];
  targetTag.style.display='none';
- if(showLab&&chosen&&d?.added){
+ if(showLab&&chosen?.visible&&d?.added){
   const p=chosen.position.clone().project(camera);
   if(Math.abs(p.x)<1&&Math.abs(p.y)<1&&Math.abs(p.z)<1){
    targetTag.textContent=info[selected][1];
