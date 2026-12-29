@@ -22,7 +22,7 @@ function reference(t){
  return ref(d?.g==='Star'?'HYG stellar catalogue':'Observatory reference · '+t.name,t.source)
 }
 function refs(t){
- const a=[reference(t)];
+ const a=[reference(t),...(handpicked[t.key]||[])];
  if(t.d?.parent&&t.d.g!=='Mission')a.push(ref('JPL · Satellite physical parameters','https://ssd.jpl.nasa.gov/sats/phys_par/'));
  if(t.d?.g==='Solar'||t.d?.parent)a.push(ref('JPL Horizons · geometric positions','https://ssd.jpl.nasa.gov/horizons/'));
  if(t.key==='mars')a.push(ref('NASA · Mars facts','https://science.nasa.gov/mars/facts/'));
@@ -78,7 +78,7 @@ async function literature(t,query,arxiv=false){
  const hits=unique([...(handpicked[t.key]||[]),...papers.filter(c=>relevant(c,t))].filter(c=>topical(c)&&(!arxiv||/arxiv.org/.test(c.url||''))));
  const warnings=[];
  if(sm.status==='rejected')warnings.push('SpaceMind paper search unavailable. Showing only matching records from other available sources.');
- if(data.warnings?.length)warnings.push('SpaceMind reported limited coverage. Results may include library records.');
+ if(data.source==='imported_corpus')warnings.push('SpaceMind returned imported library matches. Crossref and curated references are checked separately.');else if(data.warnings?.length)warnings.push('SpaceMind reported limited coverage. Results may include library records.');
  if(cr.status==='rejected')warnings.push('Crossref unavailable.');
  const result={hits:hits.slice(0,7),warnings};
  if(hits.length&&sm.status==='fulfilled')library.set(key,result);
@@ -95,6 +95,7 @@ function questionFor(t){
  if(t.key==='mars')return 'How much does atmospheric dust bias surface temperature estimates on Mars? Compare orbital thermal measurements against lander data at matching local times across clear and dusty seasons.';
  if(d?.g==='Exoplanet')return 'How stable is the reported '+d.p+'-day period of '+t.name+' across independent observing seasons? Fit each interval separately, check sampling aliases and compare with a stellar-activity model.';
  if(d?.g==='Mission')return 'How do predicted positions of '+t.name+' compare with later reconstructed trajectories? Check the same epoch and reference frame.';
+ if(t.key==='sun')return 'How well does the sunspot number predict the monthly frequency of large solar flares? Compare activity cycles and test a separate cycle.';
  if(d?.parent||d?.el||d?.g==='Solar')return 'How well does the orbit model reproduce independent positions of '+t.name+'? Compare predictions with astrometric measurements at matching epochs and reference frames, then test whether residuals vary with orbital phase.';
  if(d?.g==='Star')return 'Do independent astrometric catalogues agree for '+t.name+'? Propagate positions to a common epoch and compare the residuals against the combined uncertainties.';
  return 'Which observations of '+t.name+' constrain the model most strongly? Compare independent data sets after accounting for their resolution and calibration differences.'
@@ -106,7 +107,7 @@ async function scientific(job){
  if(action==='papers')return {answer:hits.length?'Found '+hits.length+' distinct title matches for '+t.name+'.':'No matching papers verified for '+query+'. Try a different target or search phrase.',citations:hits,warnings,label:'Paper search · title filtered',retry:!hits.length};
  if(action==='gap'){
   const pre=hits.length?'Related literature found. Novelty still needs verification.':'No direct paper matches. This is a proposed test based on catalogue information only.';
-  return {answer:t.name+' · Proposed research question\n\n'+questionFor(t)+'\n\n'+pre,citations:unique([...(handpicked[t.key]||[]),reference(t),...hits]),warnings,label:'Research gaps · proposed test'}
+  return {answer:t.name+' · Proposed research question\n\n'+(job.proposal||questionFor(t))+'\n\n'+pre,citations:unique([...(handpicked[t.key]||[]),reference(t),...hits]),warnings,label:'Research gaps · proposed test'}
  }
  const e=guide(t);
  const note=t.d?.g==='Mission'?'JPL states may include predictions. The display exaggerates size and compresses distance.':t.d?.g==='Exoplanet'?'The host direction is catalogued. Orbital phase and orientation are model estimates. A catalogue radius may come from a mass–radius relation.':t.d?.parent||t.d?.g==='Solar'?'The orbit and distance are calculated for the selected time. Surface gravity assumes a spherical body.':'The on-screen model is illustrative. Check the catalogue before interpreting its physical properties.';
@@ -174,11 +175,28 @@ async function live(kind,t,q){
 function period(t){
  const d=t.d;
  if(!d?.p)return {answer:'No verified orbital period is stored for '+t.name+'.',label:'Catalogue'};
- const parent=d.parent?window.pxTarget(d.parent).name:d.g==='Exoplanet'?'its host star':'the Sun';
+ const parent=d.parent?window.pxTarget(d.parent).name:d.host==='Kepler-16'?'both stars of the Kepler-16 binary':d.g==='Exoplanet'?'its host star':'the Sun';
  return {answer:t.name+' orbits '+parent+' in about '+Number(d.p.toPrecision(7))+' Earth days.',citations:[reference(t)],label:'Catalogue · orbital period'}
+}
+function distancePair(q){
+ if(!/\b(distance|far|separation)\b/i.test(q)||/\b(why|compare|closest|maximum|minimum|average|mean|light time)\b/i.test(q))return;
+ const parts=q.split(/\b(?:from|to|between|and)\b/i);
+ if(parts.length<2)return;
+ const other=identify(parts.pop());
+ if(other)return {subject:identify(parts.join(' ')),other:other.b.dataset.body}
 }
 function localAnswer(job){
  const {t,q}=job;
+ if(job.pair){
+  const {other,value}=job.pair;
+  return {answer:t.name+' to '+other.name+' · '+t.time+'\n'+value+'\n'+t.method+' / '+other.method,label:'Observatory · geometric separation',citations:unique([...refs(t),...refs(other)])}
+ }
+ if(t.d?.er&&(job.action==='overview'||/eccentricity|orbit shape|how many stars/i.test(q))){
+  const record=guide(t);
+  const note=t.key==='exo39'?'HARPS detected Ross 128 b through the radial velocity of its star. These data constrain minimum mass. They do not establish surface conditions.\n':t.d.host==='Kepler-16'?'The host marker represents the centre of mass of the two stars.\n':'';
+  record.answer=period(t).answer+'\n'+note+record.answer;
+  return record
+ }
  if(/orbital period|how long .*orbit|how long .*year|period of (?:its|the) orbit/i.test(q)&&!/(?:altitude|above|satellite at|calculate|derive|why|change|compare)/i.test(q))return period(t);
  if(/^(?:what is|what's|tell me|give me|how (?:big|large|far|fast))\b/i.test(q)&&/radius|gravity|escape speed|distance from|orbital speed|rotation period|mass of/i.test(q)&&!/mass of|compare|why|versus/i.test(q))return guide(t);
 }
@@ -217,11 +235,8 @@ async function answerJob(job){
  }
  const r=trimAnswer(data,t);
  if(!r.answer||/provider is unavailable|rate limited|^insufficient_search/i.test(r.answer))throw Error('Research provider unavailable');
- if(action==='overview'&&!r.citations.length){
-  const record=guide(t,'No matching citations were verified for the generated explanation. The sources below refer to the catalogue only.');
-  record.answer=r.answer+'\n\nObservatory reference\n'+record.answer;
-  record.label='SpaceMind · unverified explanation';return record
- }
+ if(!r.citations.length||/unrelated excerpts|no (?:relevant|matching) (?:evidence|sources)/i.test(r.answer))
+  return guide(t,'No verified research answer for this question. Showing the catalogue record only.');
  return r
 }
 function queueJob(job){
@@ -261,7 +276,8 @@ function send(v,skipFocus=false,key='',target=null,action='chat'){
  const q=String(v||inp.value).trim();if(!q)return;
  if(!v)inp.value='';
  const paper=/^(?:(?:find|search|show)(?: me)?(?: for)? )?(?:research |arxiv )?papers?\b/i.test(q);
- const hit=!skipFocus?identify(q):null;
+ const request=!skipFocus&&!paper&&action==='chat'?distancePair(q):null;
+ const hit=request?request.subject:!skipFocus?identify(q):null;
  if(!skipFocus&&/^(reset|reset view)$/i.test(q)){document.getElementById('pxHome').click();netState('Navigation');add('bot','SpaceMind','Camera reset.');return}
  if(!skipFocus&&!paper&&/^(?:go to|zoom to|focus(?: on)?|show me) /i.test(q)&&hit&&clean(q).replace(/^(go to|zoom to|focus on|focus|show me) (the )?/,'')===hit.n){
   hit.b.click();netState('Navigation');add('bot','SpaceMind','Viewing '+hit.b.querySelector('.nm').textContent);return
@@ -274,10 +290,15 @@ function send(v,skipFocus=false,key='',target=null,action='chat'){
  if(action==='chat'&&/research gaps?|open questions/i.test(q))action='gap';
  if(action==='chat'&&/^(?:review|show|evaluate) (?:the )?evidence/i.test(q))action='evidence';
  add('me','',action==='overview'?'Explain '+t.name+' and its measurements.':action==='gap'?'Research questions for '+t.name:action==='evidence'?'Evidence for '+t.name:q);
- queueJob({q,t,action})
+ const pair=request?{other:window.pxTarget(request.other),value:window.pxSeparation(t.key,request.other)}:null;
+ queueJob({q,t,action,pair,proposal:skipFocus&&action==='gap'&&!q.startsWith('Identify open research')?q:null})
 }
 function onTarget(e){
  const {name,prompt,action}=e.detail||{};if(!name)return;toggle(true);
  const target=window.pxTarget();
  send(prompt||'Explain '+name,true,'',target,action||'chat')
 }
+
+// The Explorer uses the same vetted source selection and session as chat.
+window.pxQuestion=questionFor;
+window.pxLiterature=literature;

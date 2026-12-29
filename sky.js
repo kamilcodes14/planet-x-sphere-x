@@ -1,6 +1,6 @@
 // Host-relative Kepler illustration. Archive elements rarely fix the full 3D orientation.
 function exoState(d,jd){
- const e=d.ecc??0,w=(d.omega??0)*rad,i=(d.inc??90)*rad;
+ const e=d.modelEcc??d.ecc??0,w=(d.omega??0)*rad,i=(d.inc??90)*rad;
  let epoch=d.peri,M0=0;
  if(epoch==null&&d.transit!=null){
   const f=Math.PI/2-w,E=Math.atan2(Math.sqrt(1-e*e)*Math.sin(f),e+Math.cos(f));

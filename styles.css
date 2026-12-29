@@ -30,3 +30,35 @@ body:has(#pxDetails:not([hidden])) #resetAngle{display:none}
 @media(min-width:1121px){
  #pxDetails{position:absolute;left:calc(50% + 50vw - 354px);top:134px;margin:0;max-height:calc(100dvh - 232px)}
 }
+#pxDock #pxExplore{color:#99e5ff;border-color:#81ceee55}
+#pxStudio{color-scheme:dark;width:min(680px,94vw);max-width:94vw;max-height:90dvh;padding:0;box-sizing:border-box;margin:auto;border:1px solid #98cafa42;border-radius:20px;background:#080f1bf7;color:#eaf4ff;font:14px/1.55 system-ui;box-shadow:0 25px 100px #000a;overflow:hidden}
+#pxStudio::backdrop{background:#01030b8f;backdrop-filter:blur(4px)}
+#pxStudio[open]{display:flex;flex-direction:column}
+#pxStudio [hidden]{display:none!important}
+#pxStudio header,#pxStudio nav,#exControls,#exPlayback{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#pxStudio header{padding:14px 20px 10px;justify-content:space-between;letter-spacing:3px;font:600 11px monospace;color:#a1b4cb}
+#pxStudio :is(button,select,input){font:500 13px system-ui;color:#d7e7fa;background:#111e30;border:1px solid #ffffff20;border-radius:9px;padding:9px 10px;max-width:100%;cursor:pointer;letter-spacing:normal}
+#pxStudio button:hover,#pxStudio button[aria-pressed=true]{background:#153140;color:#9ceaff;border-color:#78dbfe73}
+#pxStudio nav{padding:0 18px 14px;border-bottom:1px solid #ffffff17}
+#pxStudio nav button{font-size:12px;flex:auto;padding:8px}
+#pxStudio main{overflow:auto;overscroll-behavior:contain;padding:16px 21px 22px;scrollbar-width:thin}
+#pxStudio h2{margin:0 0 12px;font:500 23px system-ui;letter-spacing:-.5px}
+#exPlot{display:block;position:static;width:100%;height:auto;pointer-events:none;margin:14px 0 8px;border:1px solid #ffffff16;border-radius:14px;background:radial-gradient(ellipse at 50% 70%,#0d1e36,#030811);box-sizing:border-box}
+#pxStudio input[type=range]{accent-color:#84e6fd;min-width:96px;flex:1;padding:0}
+#exPlayback button{min-width:56px}
+#exStats{margin:14px 0 6px;font:500 14px/1.6 ui-monospace,monospace;color:#97e4ff}
+#exNote,#exList{color:#b5c6db;font-size:13px}
+#pxStudio a{color:#85dcff;text-decoration:none}
+#pxStudio a:hover{text-decoration:underline}
+#exList{max-height:43dvh;overflow:auto;margin-top:10px;scrollbar-width:thin}
+#exList>a,#pxStudio #exList button{padding:12px 4px;display:flex;gap:8px;text-align:left;width:100%;background:transparent;border:0;border-bottom:1px solid #ffffff18;border-radius:0;line-height:1.5}
+#pxStudio #exList button:hover{background:#172437}
+#exList small{min-width:59px;color:#97e4ff;font:13px/1.6 monospace}
+#exList b{display:block;font-size:14px;color:#edf6ff}
+#exList span span{font-weight:400;color:#afc1d7}
+@media(max-width:600px){#pxStudio nav,#pxStudio header,#pxStudio main{padding:11px}#pxStudio nav button{font-size:11px;padding:7px 5px}#exPlot{margin-top:10px}#pxStudio h2{font-size:20px}#exStats{font-size:12px}#pxStudio #exControls input{max-width:100%}}
+#pxStudio header{position:static;background:none}
+#pxStudio header,#pxStudio nav{flex:none}
+#pxStudio main{min-height:0}
+#pxStudio #exControls select{min-width:110px}
+#pxStudio #exControls b{font-variant-numeric:tabular-nums;color:#ffce79}

@@ -11,8 +11,16 @@ for(const [key,d] of Object.entries(catalog)){
    assert(d.host&&d.p>0&&d.au>0&&(d.ecc??0)>=0&&(d.ecc??0)<1);
    const xyz=ctx.exoState(d,2461401.5),later=ctx.exoState(d,2461401.5+d.p);
    assert(Math.hypot(...xyz.map((x,i)=>x-later[i]))<1e-7,key);
-   const radius=Math.hypot(...xyz);
-   assert(radius>=d.au*(1-d.ecc)-1e-10&&radius<=d.au*(1+d.ecc)+1e-10,key)
+   const e=d.modelEcc??d.ecc??0;
+   const limits={exo15:.043,exo16:.05,exo18:.47,exo22:.04,exo26:.72};
+   if(key in limits){
+    assert.equal(d.ecc,null);
+    assert.deepEqual(d.eccBound,{type:key==='exo22'?'lower':'upper',value:limits[key]});
+    assert(key==='exo22'?e>limits[key]:e<limits[key]);
+   }
+   for(let j=0;j<128;j++){
+   const radius=Math.hypot(...ctx.exoState(d,2461401.5+d.p*j/128));
+   assert(radius>=d.au*(1-e)-1e-10&&radius<=d.au*(1+e)+1e-10,key)}
   }
  }else if(key!=='sun'){
   let s=tables[d.id];

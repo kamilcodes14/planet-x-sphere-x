@@ -132,9 +132,9 @@ function readings(k){
   lines.push('Catalogue RA '+d.sky[0].toFixed(4)+'°   Dec '+d.sky[1].toFixed(4)+'°');
   lines.push(d.sky[2]?(d.er?'Host ':'')+'distance  '+fmt(d.sky[2]*3.26156)+' ly':'Distance unavailable · direction only');
   if(d.er)lines.push(d.year+' · '+d.method,(d.method==='Radial Velocity'?'Catalogue radius (may be inferred)  ':'Catalogue radius  ')+d.er+' R⊕   a  '+d.au+' AU','Host · '+d.host+(d.host==='Kepler-16'?' (binary barycentre)':''),
-    'e '+(d.ecc??'assumed 0')+' · inclination '+(d.inc==null?'assumed 90°':d.inc+'°'),
-    'Model separation '+fmt(Math.hypot(...exoState(d,sim/day+2440587.5+69.184/86400)),5)+' AU',
-    'Phase · '+(d.peri!=null?'periastron estimate':d.transit!=null?'conjunction estimate':'illustrative'),
+    (d.eccBound?'Eccentricity e '+(d.eccBound.type==='upper'?'<':'>')+' '+d.eccBound.value+' (archive limit) · illustrative e = '+d.modelEcc:'e '+(d.ecc??'assumed 0'))+' · inclination '+(d.inc==null?'assumed 90°':d.inc+'°'),
+    d.eccBound?'Instantaneous separation unknown':'Model separation '+fmt(Math.hypot(...exoState(d,sim/day+2440587.5+69.184/86400)),5)+' AU',
+    d.eccBound?'Phase illustrative · orbit shape uncertain':'Phase · '+(d.peri!=null?'periastron estimate':d.transit!=null?'conjunction estimate':'illustrative'),
     'Node and relative display scale illustrative. No measured 3D position.');
   if(d.otherPc)lines.push('Published estimate · '+d.sky[2]+' pc'+(k==='hip102098'?' ± 66':' (photometric)'),'HYG alternative · '+fmt(d.otherPc)+' pc');
   if(d.pm)lines.push('Linear proper motion · J2000 reference');
@@ -191,10 +191,13 @@ function drawHUD(){
  if(details.hidden)return;
  ui('pxTitle').textContent=info[selected]?.[1];ui('pxNumbers').textContent=readings(selected);
  ui('pxSource').href=source(d);ui('pxCheck').disabled=!d?.id||d.id===10;
- const other=ui('pxCompare').value,v=positions[selected],u=positions[other];
+ ui('pxDistance').textContent=window.pxSeparation(selected,ui('pxCompare').value);
+}
+window.pxSeparation=(selected,other)=>{
+ const d=catalogue[selected],v=positions[selected],u=positions[other];
  const pc=k=>skyVectors[k]||positions[k]?.clone().multiplyScalar(Math.PI/648000);
  const one=pc(selected),two=pc(other);
- ui('pxDistance').textContent=v&&u?fmt(v.distanceTo(u)*auKm,7)+' km':one&&two?
+ return v&&u?fmt(v.distanceTo(u)*auKm,7)+' km':one&&two?
   (selected!==other&&d?.host&&d.host===catalogue[other]?.host?'Shared host · separation unknown':
    '≈ '+fmt(one.distanceTo(two)*3.26156,3)+' ly'+(d?.host||catalogue[other]?.host?' (host)':'')):'Unavailable';
 }

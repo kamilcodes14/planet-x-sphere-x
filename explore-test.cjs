@@ -1,0 +1,27 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const catalog=require('./catalog.json'),tracks=require('./tracks.json'),read=f=>fs.readFileSync(f,'utf8');
+const ctx=vm.createContext({catalogue:catalog,document:{querySelectorAll:()=>[...Object.keys(catalog),'planetx','blackhole','pulsar'].map(body=>({dataset:{body},querySelector:()=>({textContent:body})}))}});
+vm.runInContext(read('discovery.js')+'\n'+read('explore.js').split('const lab=')[0]+'\nglobalThis.a=apollo',ctx);
+const records=ctx.discoveryEvents();
+assert.equal(records.length,192);assert.equal(new Set(records.map(x=>x.key)).size,192);
+for(const [i,r] of records.entries()){
+ assert(r.name&&r.note&&typeof r.year==='number');
+ if(i)assert(r.year>=records[i-1].year);
+}
+for(const [k,v] of Object.entries({'Pluto':1930,'Webb':2021,'Io':1610,'Moon':0,'SPHEREx':2025}))assert.equal(records.find(x=>x.name===k).year,v);
+for(const [k,t] of Object.entries(tracks)){
+ assert(t.v.length>200);assert(t.step>0);assert(t.id<0);
+ for(const v of t.v)assert(v.length===3&&v.every(Number.isFinite));
+ assert(Math.abs(Math.hypot(...t.v[0])-1)<.05);
+ console.log(k,t.v.length,'samples',t.start,new Date(Date.parse(t.start)+86400000*t.step*(t.v.length-1)).toISOString().slice(0,10));
+}
+for(const [i,q] of ctx.a.entries())if(i)assert(q[0]>ctx.a[i-1][0]&&q[1]>ctx.a[i-1][1]);
+for(const r of [7000,8371,12371]){
+ const mu=398600.435507,v=Math.sqrt(mu/r),result=ctx.flight(r,v);
+ assert(result.points.every(q=>Math.abs(q[3]-r)<.1));
+ assert(ctx.flight(r,3).points.at(-1)[3]<6371);
+ const esc=ctx.flight(r,13);assert(esc.points.at(-1)[3]>r*4);
+ for(const p of esc.points)assert(Math.abs(p[4]**2/2-mu/p[3]-(13**2/2-mu/r))<.003);
+}
+assert(Math.abs(149597870.7/299792.458-499.00478)<.00001);
+console.log('192 events, archive tracks, Apollo ranges, gravity and light travel checks passed');
