@@ -5,32 +5,93 @@ const lightTrip=(()=>{
  launch.id='lightLaunch';launch.textContent='☀ Photon';launch.title='Photon journey in 3D';
  ui('pxExplore').before(launch);
  panel.id='lightTrip';panel.hidden=true;
- panel.innerHTML='<div><strong>Sun → Earth</strong><button id="ltPlay">Pause</button><button id="ltAgain">Replay</button><button id="ltEnd" aria-label="Exit photon journey">✕</button></div><input type="range" min="0" max="1000" value="0" aria-label="Light travel progress"><output></output><small>Fixed positions · Centre-to-centre time · 12 s playback</small>';
+ panel.innerHTML='<div><strong>Sun →</strong><select aria-label="Photon destination"></select><button id="ltPlay">Pause</button><button id="ltAgain">Replay</button><button id="ltEnd" aria-label="Exit photon journey">✕</button></div><input type="range" min="0" max="1000" value="0" aria-label="Light travel progress"><output></output><small>Fixed positions · Centre-to-centre time · 12 s playback</small>';
  ui('pxHint').after(panel);
  const slider=panel.querySelector('input'),status=panel.querySelector('output'),play=ui('ltPlay');
- const group=new THREE.Group();group.name='Sun to Earth light';scene.add(group);group.visible=false;
- const spark=glow(radial(128,[[0,'white'],[.14,'white'],[.22,'#fff7bf'],[.36,'rgba(255,197,63,.6)'],[1,'rgba(255,157,23,0)']]),0xffffff,9);
- const beam=new THREE.Mesh(new THREE.CylinderGeometry(.15,.15,1,12),new THREE.MeshBasicMaterial({color:0xffcb59,transparent:true,opacity:.85,depthWrite:false}));
- const guide=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xffda94,transparent:true,opacity:.44}));
- group.add(beam,spark,guide);
- let state,p,playing,stamp,seconds,km;
- const a=new V(),b=new V(),axis=new V();
+ const planets=['mercury','venus','earth','mars','jupiter','saturn','uranus','neptune'];
+ const menu=panel.querySelector('select'),note=panel.querySelector('small');
+ menu.add(new Option('All planets','all'));
+ const group=new THREE.Group();group.name='Solar photon journeys';scene.add(group);group.visible=false;
+ const texture=radial(128,[[0,'white'],[.14,'white'],[.22,'#fff7bf'],[.36,'rgba(255,197,63,.6)'],[1,'rgba(255,157,23,0)']]);
+ const cylinder=new THREE.CylinderGeometry(1,1,1,12);
+ const routes=[...planets,'pluto','voyager1'].filter(k=>objects[k]&&catalogue[k]).map(k=>{
+  const option=new Option(catalogue[k].n,k);menu.add(option);
+  const spark=glow(texture,0xffffff,9);
+  const beam=new THREE.Mesh(cylinder,new THREE.MeshBasicMaterial({color:0xffcb59,transparent:true,opacity:.85,depthWrite:false}));
+  const guide=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xffda94,transparent:true,opacity:.52}));
+  group.add(beam,spark,guide);
+  return {k,option,spark,beam,guide,a:new V(),b:new V(),axis:new V()}
+ });
+ let state,p,playing,stamp,seconds,active,multi;
  function frame(){
-  const mid=sun.position.clone().lerp(earth.position,.44),back=new V().crossVectors(axis,new V(0,1,0)).normalize().add(new V(0,.44,0)).normalize();
-  const distance=Math.max(42,(sun.position.distanceTo(earth.position)*.5+24)*innerHeight/innerWidth)/Math.tan(camera.fov*Math.PI/360);
+  const aspect=innerWidth/innerHeight,tan=Math.tan(camera.fov*Math.PI/360);
+  let mid,back,distance;
+  if(!multi){
+   const {axis,k}=active[0],dest=objects[k].position;
+   mid=sun.position.clone().lerp(dest,.44);
+   back=new V().crossVectors(axis,new V(0,1,0)).normalize().add(new V(0,.44,0)).normalize();
+   distance=Math.max(42,(sun.position.distanceTo(dest)*.5+24)/aspect)/tan
+  }else{
+   // Fit the entire system below the controls from a near-polar view.
+   const bodies=[sun,...active.map(r=>objects[r.k])];
+   const top=Math.min(.48,(panel.getBoundingClientRect().bottom+12)/innerHeight);
+   distance=Infinity;
+   for(let i=0;i<36;i++){
+    const angle=i*Math.PI/36,right=new V(Math.cos(angle),0,Math.sin(angle));
+    const eye=new V(-right.z*.12,1,right.x*.12).normalize(),up=new V().crossVectors(eye,right);
+    const bounds=v=>{const lo=[],hi=[];for(const o of bodies){
+     const x=o.position.dot(v),r=o.userData.r+17;lo.push(x-r);hi.push(x+r)
+    }const l=Math.min(...lo),h=Math.max(...hi);return [(h+l)/2,(h-l)/2]};
+    const [x,w]=bounds(right),[y,h]=bounds(up);
+    const d=Math.max(w/aspect,h/(1-top))/tan+60;
+    if(d<distance){distance=d;back=eye;mid=right.multiplyScalar(x).addScaledVector(up,y+top*d*tan)}
+   }
+  }
+  controls.maxDistance=Math.max(state.limit,distance*1.4);
   controls.target.copy(mid);camera.position.copy(mid).addScaledVector(back,distance);controls.update()
  }
  function paint(){
-  spark.position.copy(a).lerp(b,p);
-  beam.position.copy(a).lerp(spark.position,.5);beam.scale.y=a.distanceTo(spark.position);beam.visible=p>0;
-  slider.value=Math.round(p*1000);
-  play.textContent=playing?'Pause':'Play';
-  status.textContent=(p===1?'Arrived · ':'')+(p*seconds).toFixed(1)+' / '+seconds.toFixed(1)+' s · '+km.toLocaleString('en-US')+' km'
+  const elapsed=seconds*(multi?p*p:p);
+  let arrived=0,next;
+  for(const r of active){
+   const {spark,beam,a,b}=r,f=Math.min(1,elapsed/r.seconds);
+   spark.position.copy(a).lerp(b,f);
+   beam.position.copy(a).lerp(spark.position,.5);beam.scale.y=a.distanceTo(spark.position);beam.visible=f>0;
+   beam.material.opacity=multi&&f===1?.42:.9;
+   spark.material.opacity=multi&&f===1?.55:1;
+   if(f===1)arrived++;else if(!next||r.seconds<next.seconds)next=r
+  }
+  slider.value=Math.round(p*1000);play.textContent=playing?'Pause':'Play';
+  status.textContent=multi?(elapsed/60).toFixed(1)+' min · '+arrived+'/8 reached · '+(next?'Next '+catalogue[next.k].n:'Arrived'):
+    (p===1?'Arrived · ':'')+elapsed.toFixed(1)+' / '+seconds.toFixed(1)+' s · '+Math.round(active[0].km).toLocaleString('en-US')+' km'
  }
+ function choose(){
+  multi=menu.value==='all';active=[];
+  for(const r of routes){
+   const {k,a,b,axis,beam,spark,guide}=r,o=objects[k];
+   const show=!r.option.disabled&&(multi?planets.includes(k):k===menu.value);
+   beam.visible=guide.visible=spark.visible=show;
+   if(!show)continue;
+   axis.subVectors(o.position,sun.position).normalize();
+   a.copy(sun.position).addScaledVector(axis,sun.userData.r+.3);
+   b.copy(o.position).addScaledVector(axis,-o.userData.r-.1);
+   guide.geometry.setFromPoints([a,b]);guide.geometry.computeBoundingSphere();
+   beam.quaternion.setFromUnitVectors(new V(0,1,0),axis);
+   beam.scale.x=beam.scale.z=multi?.55:.15;
+   spark.scale.setScalar(multi?17:9);
+   r.km=positions[k].length()*auKm;r.seconds=r.km/299792.458;
+   active.push(r)
+  }
+  seconds=Math.max(...active.map(r=>r.seconds));
+  note.textContent=multi?'Fixed positions · Playback speeds up over 30 s':'Fixed positions · Centre-to-centre time · 12 s playback';
+  group.visible=true;p=0;playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  paint();frame();stamp=performance.now()
+ }
+ menu.onchange=choose;
  function update(){
   if(!state)return;
   const now=performance.now();
-  if(playing&&!document.hidden){p=Math.min(1,p+(now-stamp)/12000);if(p===1)playing=false;paint()}
+  if(playing&&!document.hidden){p=Math.min(1,p+(now-stamp)/(multi?30000:12000));if(p===1)playing=false;paint()}
   stamp=now
  }
  function end(){
@@ -38,7 +99,7 @@ const lightTrip=(()=>{
   group.visible=false;panel.hidden=true;launch.hidden=false;ui('pxHint').hidden=false;
   running=state.running;previousClock=performance.now();lastPaint=0;
   document.body.classList.toggle('side-off',state.closed);
-  camera.position.copy(state.cam);controls.target.copy(state.target);follow=state.follow;fly=state.fly;
+  controls.maxDistance=state.limit;camera.position.copy(state.cam);controls.target.copy(state.target);follow=state.follow;fly=state.fly;
   if(follow)prev.copy(objects[follow].position);
   controls.update();state=null
  }
@@ -46,19 +107,12 @@ const lightTrip=(()=>{
   if(state)end();
   if(tourTimer)ui('pxTour').click();
   if(landingActive||marsSurfaceMode||marsSurfaceTransition)resetScene();
-  state={running,closed:document.body.classList.contains('side-off'),cam:camera.position.clone(),target:controls.target.clone(),follow,fly};
+  state={limit:controls.maxDistance,running,closed:document.body.classList.contains('side-off'),cam:camera.position.clone(),target:controls.target.clone(),follow,fly};
   running=false;follow=null;fly=0;tour=false;lastPaint=0;
   document.body.classList.add('side-off');details.hidden=true;ui('pxMore').textContent='Data ▾';
   panel.hidden=false;launch.hidden=true;ui('pxHint').hidden=true;
-  axis.subVectors(earth.position,sun.position).normalize();
-  a.copy(sun.position).addScaledVector(axis,sun.userData.r+.3);
-  b.copy(earth.position).addScaledVector(axis,-earth.userData.r-.1);
-  guide.geometry.setFromPoints([a,b]);guide.geometry.computeBoundingSphere();
-  beam.quaternion.setFromUnitVectors(new V(0,1,0),axis);
-  const distance=positions.earth.length()*auKm;
-  km=Math.round(distance);seconds=distance/299792.458;
-  group.visible=true;frame();p=0;playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
-  stamp=performance.now();paint()
+  for(const r of routes)r.option.disabled=!positions[r.k]||!objects[r.k].visible;
+  menu.value='all';choose()
  }
  launch.onclick=start;ui('ltEnd').onclick=end;
  ui('ltAgain').onclick=()=>{frame();p=0;stamp=performance.now();playing=true;paint()};
