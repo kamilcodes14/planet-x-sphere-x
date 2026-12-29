@@ -5,7 +5,7 @@ const lightTrip=(()=>{
  launch.id='lightLaunch';launch.textContent='☀ Photon';launch.title='Photon journey in 3D';
  ui('pxExplore').before(launch);
  panel.id='lightTrip';panel.hidden=true;
- panel.innerHTML='<div><strong>Sun →</strong><select aria-label="Photon destination"></select><button id="ltPlay">Pause</button><button id="ltAgain">Replay</button><button id="ltEnd" aria-label="Exit photon journey">✕</button></div><input type="range" min="0" max="1000" value="0" aria-label="Light travel progress"><output></output><small>Fixed positions · Centre-to-centre time · 12 s playback</small>';
+ panel.innerHTML='<div><strong>Sun →</strong><select aria-label="Photon destination"></select><button id="ltPlay">Pause</button><button id="ltAgain">Replay</button><button id="ltEnd" aria-label="Exit photon journey">✕</button></div><div id="ltTimes" role="group" aria-label="Photon playback time"><button value="fit" aria-pressed="true">12 s</button><button value="real" aria-pressed="false">Real time</button><button value="warp" aria-pressed="false">Hypothetical 100× c</button></div><input type="range" min="0" max="1000" value="0" aria-label="Light travel progress"><output></output><small>Fixed positions · Centre-to-centre time · 12 s playback</small>';
  ui('pxHint').after(panel);
  const slider=panel.querySelector('input'),status=panel.querySelector('output'),play=ui('ltPlay');
  const planets=['mercury','venus','earth','mars','jupiter','saturn','uranus','neptune'];
@@ -50,8 +50,23 @@ const lightTrip=(()=>{
   controls.maxDistance=Math.max(state.limit,distance*1.4);
   controls.target.copy(mid);camera.position.copy(mid).addScaledVector(back,distance);controls.update()
  }
+ let mode='fit';
+ const curved=()=>multi&&mode==='fit';
+ const fraction=()=>curved()?p*p:p;
+ const duration=()=>mode==='fit'?12:mode==='real'?seconds:seconds/100;
+ const modes=Array.from(ui('ltTimes').children);
+ for(const button of modes)button.onclick=()=>{
+  const at=fraction();
+  mode=button.value;
+  p=curved()?Math.sqrt(at):at;
+  for(const b of modes)b.setAttribute('aria-pressed',String(b===button));
+  stamp=performance.now();paint()
+ };
  function paint(){
-  const elapsed=seconds*(multi?p*p:p);
+  const elapsed=seconds*fraction();
+  const clock=elapsed/(mode==='warp'?100:1);
+  const total=seconds/(mode==='warp'?100:1);
+  note.textContent=mode==='fit'?'Fixed positions · Light travel shown in 12 s':mode==='real'?'Fixed positions · Light speed · 299,792.458 km/s':'Fixed positions · Fictional speed · 100× light speed';
   let arrived=0,next;
   for(const r of active){
    const {spark,beam,a,b}=r,f=Math.min(1,elapsed/r.seconds);
@@ -62,8 +77,8 @@ const lightTrip=(()=>{
    if(f===1)arrived++;else if(!next||r.seconds<next.seconds)next=r
   }
   slider.value=Math.round(p*1000);play.textContent=playing?'Pause':'Play';
-  status.textContent=multi?(elapsed/60).toFixed(1)+' min · '+arrived+'/8 reached · '+(next?'Next '+catalogue[next.k].n:'Arrived'):
-    (p===1?'Arrived · ':'')+elapsed.toFixed(1)+' / '+seconds.toFixed(1)+' s · '+Math.round(active[0].km).toLocaleString('en-US')+' km'
+  status.textContent=multi?clock.toFixed(1)+' s · '+arrived+'/8 reached · '+(next?'Next '+catalogue[next.k].n:'Arrived'):
+    (p===1?'Arrived · ':'')+clock.toFixed(1)+' / '+total.toFixed(1)+' s · '+Math.round(active[0].km).toLocaleString('en-US')+' km'
  }
  function choose(){
   multi=menu.value==='all';active=[];
@@ -83,7 +98,7 @@ const lightTrip=(()=>{
    active.push(r)
   }
   seconds=Math.max(...active.map(r=>r.seconds));
-  note.textContent=multi?'Fixed positions · Playback speeds up over 30 s':'Fixed positions · Centre-to-centre time · 12 s playback';
+
   group.visible=true;p=0;playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
   paint();frame();stamp=performance.now()
  }
@@ -91,7 +106,7 @@ const lightTrip=(()=>{
  function update(){
   if(!state)return;
   const now=performance.now();
-  if(playing&&!document.hidden){p=Math.min(1,p+(now-stamp)/(multi?30000:12000));if(p===1)playing=false;paint()}
+  if(playing&&!document.hidden){p=Math.min(1,p+(now-stamp)/(duration()*1000));if(p===1)playing=false;paint()}
   stamp=now
  }
  function end(){

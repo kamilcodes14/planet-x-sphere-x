@@ -73,3 +73,6 @@ body:has(#pxDetails:not([hidden])) #resetAngle{display:none}
 body:has(#lightTrip:not([hidden])) :is(#planetLanding,#resetAngle){display:none!important}
 #pxDock #lightTrip select{flex:1;min-width:0;width:95px;padding:6px 2px;color:#ffda89}
 #pxDock #lightTrip button{padding:7px 5px}
+#pxDock #ltTimes{margin-top:7px;gap:3px}
+#pxDock #ltTimes button{flex:auto;font-size:11px;padding:6px 2px}
+#pxDock #ltTimes button[aria-pressed=true]{background:#392e1b;color:#ffda89;border-color:#ffc75c99}
