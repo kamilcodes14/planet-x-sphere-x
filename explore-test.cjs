@@ -25,3 +25,9 @@ for(const r of [7000,8371,12371]){
 }
 assert(Math.abs(149597870.7/299792.458-499.00478)<.00001);
 console.log('192 events, archive tracks, Apollo ranges, gravity and light travel checks passed');
+// The first animation timestamp can predate the event handler that started playback.
+const tickSource=read('explore.js').split('function tick(now){')[1].split('function start(run)')[0];
+const clock=vm.createContext({lab:{open:true},playing:true,progress:0,previous:1000,duration:24,requestAnimationFrame(){},draw(){}});
+vm.runInContext('function tick(now){'+tickSource+';tick(988)',clock);
+assert.equal(clock.progress,0);
+vm.runInContext('tick(1100)',clock);assert(clock.progress>0&&clock.progress<1);

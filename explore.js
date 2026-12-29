@@ -28,7 +28,7 @@ function node(parent,tag,text){
  const n=document.createElement(tag);n.textContent=text;parent.append(n);return n
 }
 function button(parent,label,click){const b=node(parent,'button',label);b.onclick=click;return b}
-function link(parent,label,url){const a=node(parent,'a',label+' ↗');a.href=url;a.target='_blank';a.rel='noopener noreferrer'}
+function link(parent,label,url){const a=node(parent,'a',label+' ›');a.href=url;a.target='_blank';a.rel='noopener noreferrer'}
 function menu(label,pairs,initial,fn){
  const s=node(bar,'select','');s.setAttribute('aria-label',label);
  for(const [k,n] of pairs)s.add(new Option(n,k));
@@ -50,7 +50,7 @@ function draw(){
 }
 function tick(now){
  if(!lab.open||!playing)return;
- progress=Math.min(1,progress+Math.min(.15,(now-previous)/1000)/duration);previous=now;
+ progress=Math.min(1,progress+Math.max(0,Math.min(.15,(now-previous)/1000))/duration);previous=now;
  if(progress>=1)playing=false;
  draw();if(playing)frame=requestAnimationFrame(tick)
 }
@@ -133,7 +133,7 @@ function replay(){
   link(note,'JPL Horizons '+t.id,jplURL);
   const scale=116/Math.max(...t.v.map(p=>Math.hypot(p[0],p[1]))),xy=q=>[320+q[0]*scale,135-q[1]*scale],path=t.v.map(xy);
   animate(24,p=>{
-   const f=p*(path.length-1),i=Math.min(Math.floor(f),path.length-2),q=t.v[i].map((x,j)=>x+(t.v[i+1][j]-x)*(f-i)),point=xy(q);
+   const f=p*(path.length-1),i=Math.max(0,Math.min(Math.floor(f),path.length-2)),q=t.v[i].map((x,j)=>x+(t.v[i+1][j]-x)*(f-i)),point=xy(q);
    line(path,'#44536c',1.5);line([...path.slice(0,i+1),point],blue,2);dotAt(320,135,5,gold);dotAt(...point,4,'#fff');
    caption(18,26,name,blue);caption(18,250,t.start);caption(622,250,new Date(Date.parse(t.start)+(path.length-1)*t.step*day).toISOString().slice(0,10),muted,'right');
    stats.textContent=new Date(Date.parse(t.start)+f*t.step*day).toISOString().slice(0,10)+' TDB  ·  '+Math.hypot(...q).toFixed(3)+' AU from Sun'
