@@ -19,7 +19,10 @@ for(const [i,q] of ctx.a.entries())if(i)assert(q[0]>ctx.a[i-1][0]&&q[1]>ctx.a[i-
 for(const r of [7000,8371,12371]){
  const mu=398600.435507,v=Math.sqrt(mu/r),result=ctx.flight(r,v);
  assert(result.points.every(q=>Math.abs(q[3]-r)<.1));
- assert(ctx.flight(r,3).points.at(-1)[3]<6371);
+ const impact=ctx.flight(r,3).points.at(-1);
+ assert.equal(impact[3],6371);assert(Math.abs(Math.hypot(impact[0],impact[1])-6371)<1e-7);
+ assert(impact[2]>0&&impact[2]<10800);
+ assert(ctx.flight(r,v*1.1).points.at(-1)[3]>6371);
  const esc=ctx.flight(r,13);assert(esc.points.at(-1)[3]>r*4);
  for(const p of esc.points)assert(Math.abs(p[4]**2/2-mu/p[3]-(13**2/2-mu/r))<.003);
 }

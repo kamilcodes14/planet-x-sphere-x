@@ -76,3 +76,13 @@ body:has(#lightTrip:not([hidden])) :is(#planetLanding,#resetAngle){display:none!
 #pxDock #ltTimes{margin-top:7px;gap:3px}
 #pxDock #ltTimes button{flex:auto;font-size:11px;padding:6px 2px}
 #pxDock #ltTimes button[aria-pressed=true]{background:#392e1b;color:#ffda89;border-color:#ffc75c99}
+#pxDock #gravityLaunch,#gTrip strong{color:#95e6ff}
+#gTrip{pointer-events:auto;width:320px;max-width:100%;margin:6px auto;padding:9px 11px;background:#080d16ed;border:1px solid #90dfff44;border-radius:14px;box-sizing:border-box;text-align:center;font-variant-numeric:tabular-nums}
+#gTrip div,#gTrip label{display:flex;align-items:center;gap:5px;justify-content:space-between;margin-bottom:5px}
+#gTrip strong{margin-right:auto}
+#pxDock #gTrip :is(button,select){font-size:11px;padding:5px}
+#pxDock #gTrip input{width:100%;min-width:0;padding:0;margin:0;accent-color:#80dafc}
+#gTrip b{white-space:nowrap;color:#ffda89}
+#gTrip small{display:block;color:#adc0d2;font-size:10px}
+body:has(#gTrip:not([hidden])) :is(#planetLanding,#resetAngle,#labels){display:none!important}
+@media(max-width:450px){#pxDock #pxBar button{padding-inline:4px}#gTrip{font-size:11px}}

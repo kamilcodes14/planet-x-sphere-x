@@ -23,3 +23,9 @@ Run `node mission-test.cjs` as well as `node test.cjs`. The mission tables use J
 - SPHEREx (-163182), Hubble (-48) and ISS (-125544) use Earth-centred samples every three minutes from December 27 to December 30, 2026.
 - Webb (-170) uses Earth-relative offsets, with a path drawn in a rotating Sun–Earth frame. Voyager 1 (-31) uses an open Sun-centred trajectory. Both tables cover December 1, 2026 to June 1, 2027 with daily samples.
 - Outside the bundled interval, the mission endpoint requests one TDB day from Horizons. Missing states hide the model. A single position request or the snapshot can also pin a position. The display exaggerates near-Earth distances, object sizes and attitudes. Mission coordinates, speeds and comparisons use physical units. JPL predictions can change after manoeuvres.
+
+## In-scene experiments
+
+Open `/#gravity` or press Gravity to launch a massless probe tangentially around the rendered Earth. The trajectory uses Earth-local distances, a spherical radius of 6,371 km and a two-body velocity Verlet integrator with four-second steps. The path ends at the interpolated surface crossing or after three simulated hours. Drag, perturbations and oblateness are excluded. The blue line shows the prediction and the gold trail shows elapsed motion. A 2,000 km initial altitude separates the track from the illustrated atmosphere.
+
+Open `/#photon` or press Photon for fixed-epoch light travel. Use the close button or Escape to return to the solar view. The lightweight /explore.html page retains the 2D versions for browsers without WebGL. Run `node explore-test.cjs` for orbital energy, impact, circular orbit and other experiment checks.

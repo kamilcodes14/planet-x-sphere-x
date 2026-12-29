@@ -3,8 +3,12 @@ function flight(radius,speed){
  const mu=398600.435507,dt=4,points=[];
  let x=radius,y=0,vx=0,vy=speed,r=x;
  for(let i=0;i<=2700;i++){
-  if(i%5===0||r<=6371)points.push([x,y,i*dt,r,Math.hypot(vx,vy)]);
-  if(r<=6371)break;
+  if(r<=6371){
+   const prev=points.at(-1),f=(prev[3]-6371)/(prev[3]-r);
+   const angle=Math.atan2(prev[1],prev[0])+f*Math.atan2(prev[0]*y-prev[1]*x,prev[0]*x+prev[1]*y);
+   points.push([6371*Math.cos(angle),6371*Math.sin(angle),prev[2]+f*(i*dt-prev[2]),6371,Math.sqrt(speed**2+2*mu*(1/6371-1/radius))]);break
+  }
+  if(i%5===0)points.push([x,y,i*dt,r,Math.hypot(vx,vy)]);
   let a=-mu*dt/(2*r**3);
   vx+=a*x;vy+=a*y;x+=dt*vx;y+=dt*vy;
   r=Math.hypot(x,y);a=-mu*dt/(2*r**3);vx+=a*x;vy+=a*y
@@ -198,6 +202,7 @@ function researchDesk(){
 }
 const modes=[['Photon journey',photon],['Gravity experiment',gravity],['Mission replay',replay],['SpaceMind',researchDesk],['Discovery timeline',timeline]];
 function changeMode(i){
+ if(i===1&&ui('gravityLaunch')){lab.close();gravityTrip.start();return}
  if(i===0&&ui('lightLaunch')){lab.close();lightTrip.start();return}
  tab=i;cancelAnimationFrame(frame);playing=false;
  Array.from(nav.children).forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
@@ -206,6 +211,6 @@ function changeMode(i){
  lab.querySelector('main').scrollTop=0;modes[i][1]()
 }
 modes.forEach(([label],i)=>button(nav,label,()=>changeMode(i)));
-ui('pxExplore').onclick=()=>{lab.showModal();changeMode(ui('lightLaunch')&&tab===0?1:tab)};
+ui('pxExplore').onclick=()=>{lab.showModal();changeMode(ui('lightLaunch')&&tab<2?2:tab)};
 ui('exClose').onclick=()=>lab.close();
 lab.onclose=()=>{playing=false;cancelAnimationFrame(frame)};
