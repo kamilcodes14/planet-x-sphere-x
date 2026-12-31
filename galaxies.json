@@ -1,0 +1,94 @@
+{
+  "pinwheel": {
+    "catalog": {
+      "g": "Galaxy",
+      "n": "Pinwheel",
+      "ly": 25000000,
+      "sky": [
+        210.80225,
+        54.3489444,
+        7665043.721409387
+      ],
+      "url": "https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-101/"
+    },
+    "photo": {
+      "span": 164,
+      "pixels": 8192,
+      "aspect": 1.28,
+      "feather": 0.62,
+      "credit": "European Space Agency & NASA",
+      "telescope": "Hubble",
+      "source": "https://commons.wikimedia.org/wiki/File:M101_hires_STScI-PRC2006-10a.jpg"
+    },
+    "guide": "We see the Pinwheel Galaxy (M101) almost face-on in Ursa Major. Follow the blue clusters of young stars along its uneven spiral arms."
+  },
+  "triangulum": {
+    "catalog": {
+      "g": "Galaxy",
+      "n": "Triangulum",
+      "ly": 3000000,
+      "sky": [
+        23.4620417,
+        30.6602222,
+        919805.2465691265
+      ],
+      "url": "https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-33/"
+    },
+    "photo": {
+      "span": 155,
+      "pixels": 8192,
+      "aspect": 1.1920838183934808,
+      "feather": 0.58,
+      "credit": "ESO",
+      "telescope": "VLT Survey Telescope",
+      "source": "https://www.eso.org/public/images/eso1424a/"
+    },
+    "guide": "The Triangulum Galaxy (M33) belongs to the Local Group, along with Andromeda and the Milky Way. The pink patches mark glowing hydrogen around young stars."
+  },
+  "ngc1300": {
+    "catalog": {
+      "g": "Galaxy",
+      "n": "NGC 1300",
+      "ly": 69000000,
+      "sky": [
+        49.9211667,
+        -19.4113611,
+        21155520.67108991
+      ],
+      "url": "https://science.nasa.gov/asset/hubble/barred-spiral-galaxy-ngc-1300/"
+    },
+    "photo": {
+      "span": 175,
+      "pixels": 6632,
+      "aspect": 1.7526427061310783,
+      "feather": 0.67,
+      "credit": "NASA, ESA, and The Hubble Heritage Team (STScI/AURA)",
+      "telescope": "Hubble",
+      "source": "https://science.nasa.gov/asset/hubble/barred-spiral-galaxy-ngc-1300/"
+    },
+    "guide": "The spiral arms of NGC 1300 begin at the ends of a long bar of stars. Look closely at the nucleus to see a much smaller spiral inside the bar."
+  },
+  "sombrero": {
+    "catalog": {
+      "g": "Galaxy",
+      "n": "Sombrero",
+      "ly": 28000000,
+      "sky": [
+        189.997625,
+        -11.6230556,
+        8584848.967978515
+      ],
+      "url": "https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-104/"
+    },
+    "photo": {
+      "span": 170,
+      "pixels": 8192,
+      "aspect": 1.6897689768976898,
+      "feather": 0.42,
+      "credit": "ESA/Hubble & NASA, K. Noll",
+      "telescope": "Hubble",
+      "source": "https://commons.wikimedia.org/wiki/File:Sombrero_Galaxy_(heic2506a).jpg"
+    },
+    "guide": "The Sombrero Galaxy (M104) in Virgo tilts nearly edge-on to Earth. A ring of dust cuts across the light from its large central bulge."
+  }
+}

@@ -1,4 +1,4 @@
-const catalog=require('../catalog.json');
+const catalog=require('../catalogue.cjs');
 module.exports=async(req,res)=>{
  const key=req.query.body;
  const sky=typeof key==='string'&&Object.hasOwn(catalog,key)&&catalog[key].sky;

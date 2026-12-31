@@ -30,7 +30,12 @@ function discoveryEvents(){
  mark(1705,'Halley','Edmond Halley connected earlier sightings and predicted a return. The comet had been seen since antiquity.');
  for(const [y,n] of [[2000,'Varuna'],[2002,'Quaoar'],[2003,'Sedna'],[2004,'Orcus'],[2005,'Makemake|Eris|Haumea'],[2007,'Gonggong'],[2014,'Arrokoth']])mark(y,n,y===2014?'Hubble images revealed a distant target for New Horizons.':y===2005?'Public announcement of detections from outer Solar System surveys. Images may predate this year.':'Astronomers identified slow motion in repeated images beyond Neptune.');
  mark(964,'Andromeda','Al-Sufi described a faint cloud in the Book of Fixed Stars. Earlier sightings are possible.');
+ mark(1974,'Sagittarius A*','Balick and Brown detected the compact radio source at the Galactic Centre. Stellar orbits later established its mass.');
  mark(1773,'Whirlpool','Charles Messier observed a nebulous object while searching for comets.');
+ mark(1764,'Triangulum','Charles Messier catalogued M33 after observing it in August. Earlier sightings are possible.');
+ mark(1781,'Pinwheel','Pierre Méchain discovered M101 in Ursa Major.');
+ mark(1781,'Sombrero','Pierre Méchain discovered M104 in Virgo.');
+ mark(1835,'NGC 1300','John Herschel discovered this galaxy in Eridanus on 11 December.');
  mark(1610,'Orion Nebula','Early telescopic observation by Nicolas-Claude Fabri de Peiresc.');
  mark(1731,'Crab Nebula','John Bevis observed the nebula. The supernova was recorded in 1054.');
  mark(1764,'Trifid Nebula','Charles Messier catalogued this object during telescopic observations.');

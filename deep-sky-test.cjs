@@ -1,8 +1,8 @@
 // Run with node deep-sky-test.cjs. Use the project's actual Three.js objects
 // and control image arrival order without depending on the network or GPU.
 const assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm');
-const THREE=require('three'), catalogue=require('./catalog.json');
-const keys=['whirlpool','orion','crab','redspider','trifid'];
+const THREE=require('three'), catalogue=require('./catalogue.cjs');
+const deepSky=structuredClone(require('./photo-data.cjs')),keys=Object.keys(deepSky);
 const pending=new Map(), objects={}, info={};
 class Loader {
  load(path,done,progress,fail){
@@ -17,12 +17,12 @@ for(const k of keys){
  info[k]=['MODEL',catalogue[k].n,'Target. This is an illustrative model.'];
 }
 const ctx=vm.createContext({
- THREE:{...THREE,TextureLoader:Loader},objects,info,catalogue,selected:'earth',follow:null,
+ THREE:{...THREE,TextureLoader:Loader},objects,info,catalogue,deepSky,selected:'earth',follow:null,
  select(){},window:{addEventListener(){}},resetAngleButton:{addEventListener(){}},
  document:{body:{classList:{contains:()=>false}}},camera:new THREE.PerspectiveCamera(48),
  off:new THREE.Vector3(),rad:Math.PI/180
 });
-const fields=vm.runInContext(fs.readFileSync('deep-sky.js','utf8')+'\ndeepSky',ctx);
+const fields=vm.runInContext(fs.readFileSync('deep-sky.js','utf8')+'\ninitPhotos();deepSky',ctx);
 assert.equal(pending.size,keys.length);
 assert(!fields.andromeda);
 function arrive(k,preview=false){
@@ -85,4 +85,4 @@ let staleDisposed=false;
 tileImage.addEventListener('dispose',()=>{staleDisposed=true});
 done(tileImage);
 assert(staleDisposed);
-console.log('All 176 detail tiles and stale request cleanup passed');
+console.log('All 432 detail tiles and stale request cleanup passed');

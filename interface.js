@@ -11,10 +11,12 @@ function addVisual(k,d){
   if(d.g==='Exoplanet'){
    const mat=new THREE.MeshStandardMaterial({map:d.er>3?iceMap:stoneMap,color:tint,emissive:tint,emissiveIntensity:.15});
    ob.add(new THREE.Mesh(miniGeo,mat));ob.children[0].scale.setScalar(r)
+  }else if(deepSky[k]){
+   const marker=new THREE.Sprite(new THREE.SpriteMaterial({map:dot.clone(),depthWrite:false}));
+   marker.renderOrder=-5;ob.add(marker)
   }else{
    const glowDisc=glow(dot,tint,22);ob.add(glowDisc);
-   if(d.g==='Galaxy'){glowDisc.scale.y=7;glowDisc.material.rotation=serial*1.71}
-   else if(d.g==='Star'){const core=new THREE.Mesh(miniGeo,new THREE.MeshBasicMaterial({color:tint}));core.scale.setScalar(1.5);ob.add(core)}
+   if(d.g==='Star'){const core=new THREE.Mesh(miniGeo,new THREE.MeshBasicMaterial({color:tint}));core.scale.setScalar(1.5);ob.add(core)}
   }
  }else if(d.g==='Mission'){
   ob.add(new THREE.Mesh(new THREE.BoxGeometry(1,.75,1),new THREE.MeshStandardMaterial({color:0xe8bc68,emissive:0x534022})),new THREE.Mesh(new THREE.BoxGeometry(4,.1,.75),new THREE.MeshStandardMaterial({color:0x3875b1,emissive:0x192b52})));
@@ -26,16 +28,20 @@ function addVisual(k,d){
  }
  ob.name=k;ob.userData={r};objects[k]=ob;scene.add(ob);selectables.push(ob);d.added=true;
  info[k]=[d.g,d.n,d.sky?'Catalogue direction · illustrative appearance':'Illustrative model',d.parent||d.g,d.g];
- if(d.g!==group){group=d.g;const h=document.createElement('div');h.className='side-grp';h.textContent=group;list.append(h)}
+ if(galaxyRecords[k])info[k][2]=galaxyRecords[k].guide;
+ if(d.g!==group&&!galaxyRecords[k]){group=d.g;const h=document.createElement('div');h.className='side-grp';h.textContent=group;list.append(h)}
  const b=document.createElement('button');b.className='si';b.dataset.body=k;
  for(const [cls,v] of [['n',++serial],['nm',d.n],['tg',d.parent||d.g]]){const span=document.createElement('span');span.className=cls;span.textContent=v;b.append(span)}
- b.title=d.n;b.onclick=()=>focus(k);list.append(b)
+ b.title=d.n;b.onclick=()=>focus(k);
+ if(galaxyRecords[k])list.querySelector('[data-body="trifid"]').previousElementSibling.before(b);
+ else list.append(b)
 }
 for(const [k,d] of entries){
  if(!objects[k])addVisual(k,d);
  backupScale[k]=objects[k].scale.clone();
  ui('pxCompare').add(new Option(d.n,k))
 }
+initPhotos();
 ui('pxCompare').value='moon';
 document.querySelector('.side-foot span').lastChild.textContent=' / '+serial;
 function searchBodies(){
@@ -66,6 +72,7 @@ focus=function(k){
  if(!objects[k])return;
  tour=false;if(ui('pxCompare').value===k)ui('pxCompare').value=k==='earth'?'moon':'earth';requestNo++;ui('pxResult').textContent='';baseFocus(k);
  ui("pxLens").hidden=true;
+ if(deepSky[k])ui('pxFlight').href='./flight.html#'+k;
  updateSystem();zoom(k);focusPhoto(k);orbitPaths();lastPaint=0;
  details.hidden=!!deepSky[k];ui('pxMore').textContent=details.hidden?'Data ▾':'Data ▴';details.scrollTop=0;
  ui('pxTitle').textContent=info[k][1];
@@ -190,13 +197,13 @@ function drawHUD(){
  if(performance.now()-lastPaint<180&&lastPaint)return;lastPaint=performance.now();
  const d=catalogue[selected],time=new Date(sim).toISOString();
  if(document.activeElement!==ui('pxDate'))ui('pxDate').value=time.slice(0,16);
- ui('pxPlay').setAttribute('aria-label',running?'Pause simulation':'Resume simulation');ui('pxPlay').textContent=running?'Ⅱ':'▶';
+ ui('pxPlay').setAttribute('aria-label',running?'Pause simulation':'Resume simulation');
  ui('pxHint').textContent='Compressed view'+' · '+time.slice(11,19)+' UTC · '+(info[selected]?.[1]||'')+(snap?' · JPL mix':'');
  const field=deepSky[follow],credit=ui('pxPhoto');
  credit.hidden=!field?.ready;
  if(!credit.hidden){
   credit.href=field.source||catalogue[follow].url;
-  credit.textContent=field.source?'ESO · La Silla':'Hubble · '+(follow==='redspider'?'ESA':'NASA / ESA');
+  credit.textContent=field.credit==='ESO'?(follow==='triangulum'?'ESO · Paranal':'ESO · La Silla'):'Hubble · '+(follow==='redspider'?'ESA':'NASA / ESA');
   credit.title=field.credit;
  }
  if(details.hidden)return;
@@ -220,7 +227,7 @@ function distributeLabels(){
  const chosen=objects[selected],d=catalogue[selected];
  if(deepSky[follow] && labs[follow])labs[follow].style.display='none';
  targetTag.style.display='none';
- if(showLab&&chosen?.visible&&d?.added){
+ if(showLab&&chosen?.visible&&d?.added&&!(deepSky[selected]&&follow===selected)){
   const p=chosen.position.clone().project(camera);
   if(Math.abs(p.x)<1&&Math.abs(p.y)<1&&Math.abs(p.z)<1){
    targetTag.textContent=info[selected][1];
@@ -257,6 +264,6 @@ ui('pxPrevImage').onclick=()=>nextPhoto(-1);
 ui('pxNextImage').onclick=()=>nextPhoto(1);
 function openPhoto(){
  const key=location.hash.slice(1);
- if(photoKeys.includes(key))focus(key);
+ if(photoKeys.includes(key)||key==='blackhole')focus(key);
 }
 window.addEventListener('hashchange',openPhoto);

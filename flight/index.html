@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Deep space · Planet X</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="flight.css">
+</head>
+<body>
+<canvas id="universe" aria-label="Three-dimensional reconstruction. Drag to orbit or look around."></canvas>
+<header>
+ <div class="heading">
+  <span class="brand"><svg width="20" height="20" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><ellipse cx="12" cy="12" rx="12" ry="3" transform="rotate(-34 12 12)"/></svg>PLANET X <em>/</em> DEEP SPACE</span>
+  <button id="choose" aria-expanded="false" aria-controls="library"><span id="title"></span><svg viewBox="0 0 16 16"><path d="M3 6l5 5 5-5"/></svg></button>
+  <div id="meta"></div>
+ </div>
+ <nav>
+  <a id="photo" href="/"><svg viewBox="0 0 20 20"><rect x="2" y="3" width="16" height="14" rx="3"/><circle cx="7" cy="8" r="1.4"/><path d="M3 15l5-4 3 2 3-4 4 5"/></svg>Telescope</a>
+  <a id="hole" href="./#blackhole"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="5"/><path d="M5 9C-7 16 17 13 19 9c0-1-1-1-4-1"/></svg>Black hole</a>
+  <a class="leave" href="./" aria-label="Back to observatory" title="Back to observatory"><svg viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></svg></a>
+ </nav>
+</header>
+<section id="library" hidden aria-label="Destinations"></section>
+<div id="notice" role="status">Building the 3D view…</div>
+<div class="sides">
+ <button id="prev" title="Previous object" aria-label="Previous object"><svg viewBox="0 0 20 20"><path d="M13 4l-6 6 6 6"/></svg></button>
+ <button id="next" title="Next object" aria-label="Next object"><svg viewBox="0 0 20 20"><path d="M7 4l6 6-6 6"/></svg></button>
+</div>
+<div id="steer" hidden>
+ <button data-key="KeyA" aria-label="Move left">←</button><button data-key="KeyW" aria-label="Fly forward">↑</button>
+ <button data-key="KeyS" aria-label="Fly backward">↓</button><button data-key="KeyD" aria-label="Move right">→</button>
+</div>
+<div id="dock">
+ <div id="hint" aria-live="polite"></div>
+ <div class="tools">
+  <button data-view="front">Front</button><button data-view="tilt">Tilt</button><button data-view="edge">Side</button>
+  <button id="enter" data-view="inside"><svg viewBox="0 0 20 20"><path d="M3 16l6-13 7 13-7-4Z"/></svg><span>Fly inside</span></button>
+ </div>
+</div>
+<footer>
+ <button id="about" aria-expanded="false"><span class="signal"></span> 3D reconstruction <span class="help">i</span></button>
+ <a id="credit" target="_blank" rel="noopener"></a>
+</footer>
+<aside id="note" hidden>
+ <strong>How this view works</strong>
+ <p>Telescope images supply the colours and visible structure. The model estimates depth from the shape of the object. Individual stars, clouds and distances inside the model are illustrative.</p>
+ <p id="fullcredit"></p>
+ <p>Drag to orbit. Scroll or pinch to change distance. In flight, drag to look around, move with W A S D and rise or descend with E and Q. Hold Shift for more speed. Press Escape to return.</p>
+</aside>
+<script src="vendor/three.min.js"></script><script src="flight-data.js"></script>
+<script src="volume.js"></script><script src="flight.js"></script>
+</body>
+</html>

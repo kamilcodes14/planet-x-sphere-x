@@ -24,7 +24,8 @@
 .side .si .tg{color:#9197a2}.side-grp{color:#acb6c5}
 #pxDetails{overscroll-behavior:contain}
 #pxDock button:disabled{opacity:.5;cursor:default}
-#pxPlay{font-family:system-ui,sans-serif;font-variant-emoji:text}
+#pxPlay::before{content:"";display:inline-block;vertical-align:middle;width:4px;height:11px;border-inline:3px solid currentColor}
+#pxPlay[aria-label="Resume simulation"]::before{width:0;height:0;border:6px solid transparent;border-left:10px solid currentColor;border-right:0}
 body:has(#pxDetails:not([hidden])) #resetAngle{display:none}
 @media(max-width:1120px){body:has(#pxDetails:not([hidden])) #planetLanding{display:none}}
 @media(min-width:1121px){
@@ -96,3 +97,7 @@ body:has(#gTrip:not([hidden])) :is(#planetLanding,#resetAngle,#labels){display:n
 @media(max-width:540px){#pxLens:not([hidden]){left:12px;transform:none;bottom:16px}}
 #pxLens :is(#pxPrevImage,#pxNextImage){color:#91e6ff;font-size:24px}
 @media(max-width:355px){#pxLens:not([hidden]){bottom:70px;left:50%;transform:translateX(-50%)}}
+#pxFlight,#pxSkyTour{padding:8px 13px;background:#b5ebff;color:#061724;border-radius:22px;font:600 12px/1.4 system-ui;text-decoration:none;white-space:nowrap}
+#pxDock #pxSkyTour{color:#b5ebff;background:#102837;padding:7px 8px;border-radius:9px}
+#pxFlight:hover,#pxDock #pxSkyTour:hover{background:#eefbff;color:#05131c}
+@media(max-width:560px){#pxLens:not([hidden]){left:50%;transform:translateX(-50%);bottom:66px}#pxDock #pxSkyTour{font-size:11px;padding:6px}}

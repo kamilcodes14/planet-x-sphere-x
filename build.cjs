@@ -1,5 +1,7 @@
 const fs=require('fs'),read=p=>fs.readFileSync(p,'utf8'),put=(p,s)=>fs.writeFileSync('public/'+p,s);
 fs.mkdirSync('public/vendor',{recursive:true});
+const catalogueJSON=JSON.stringify(require('./catalogue.cjs'));
+const photoConfig='const deepSky='+JSON.stringify(require('./photo-data.cjs'))+';const galaxyRecords='+read('galaxies.json')+';';
 let s=Array.from({length:8},(_,i)=>read('observatory-source/part-0'+(i+1)+'.txt')).join('');
 function change(a,b){if(typeof a==='string'?!s.includes(a):!a.test(s))throw Error(String(a));s=s.replace(a,()=>b)}
 s=s.replace(/<script src="https:\/\/cdn.jsdelivr.net\/npm\/([^"]+)"><\/script>/g,(_,p)=>'<script src="./vendor/'+(p.includes('supabase')?'supabase.js':p.split('/').pop())+'"></script>');
@@ -43,7 +45,7 @@ for(const name of ['neb','spider']){
 }
 change('if(running){whirlSp.material.rotation+=.00008;orionSp.material.rotation+=.00003;crabSp.material.rotation-=.00003;}','');
 change('(function nbLoop(){requestAnimationFrame(nbLoop);if(running)tm.rotation+=.00004;})();','');
-change('let lastTour=0;', read('ephemeris.js')+'\nconst samples='+JSON.stringify(samples)+';const catalogue='+read('catalog.json')+';\n'+read('mission.js')+'\n'+read('science.js')+'\n'+read('orbits.js')+'\n'+read('sky.js')+'\n'+read('deep-sky.js')+'\n'+read('interface.js')+'\n'+read('photon.js')+'\nlet gravityTrip;(()=>{const replayTracks='+read('tracks.json')+';\n'+read('discovery.js')+'\n'+read('explore.js')+'\n'+read('gravity.js')+'\n})();'+'\nlet lastTour=0;');
+change('let lastTour=0;', read('ephemeris.js')+'\nconst samples='+JSON.stringify(samples)+';const catalogue='+catalogueJSON+';\n'+read('mission.js')+'\n'+read('science.js')+'\n'+read('orbits.js')+'\n'+read('sky.js')+'\n'+photoConfig+read('deep-sky.js')+'\n'+read('interface.js')+'\n'+read('photon.js')+'\nlet gravityTrip;(()=>{const replayTracks='+read('tracks.json')+';\n'+read('discovery.js')+'\n'+read('explore.js')+'\n'+read('gravity.js')+'\n})();'+'\nlet lastTour=0;');
 change('if(running){elapsed+=.004;', "if(ui('pxStudio')?.open){previousClock=performance.now();return}const delta=stepClock();if(running){elapsed+=delta*.24;");
 change("window.dispatchEvent(new CustomEvent('planetx:body-selected',{detail:{name:document.getElementById('name').textContent}}));","");
 change('place();voyUpdate();','place();voyUpdate();updateSystem();');
@@ -61,7 +63,9 @@ change(/window\.addEventListener\('planetx:body-selected'.*?\n/, "window.addEven
 change("send(query,true);","send(query,true,'',null,'feed:'+Array.from(dataMenu.querySelectorAll('[data-space-query]')).indexOf(action));");
 change("I’m connected to the SpaceMind research engine. Ask about planets, astronomy, research papers, or live space data.","Select an object and ask about its orbit or evidence. Guest research connects on demand.");
 change("send(q);","send(q,false,'',holder._target);");
+s=require('./black-hole.cjs')(s);
 put('index.html',s);
+require('./flight/build.cjs')();
 for(const [name,path] of Object.entries(require('./vendor.json'))){
  let bytes=fs.readFileSync(path);put('vendor/'+name,bytes)
 }
@@ -82,7 +86,7 @@ body{background:radial-gradient(ellipse at 50% 30%,#112339,#02050d 78%);display:
 </style></head><body><div id="quick"><small>PLANET X &nbsp; / &nbsp; 27 DEC 2026 · 00:00 TDB</small>
 <strong id="name">Earth</strong><p id="quickDetails"></p><button id="pxExplore">Explore</button><a id="targetLink" target="_blank" rel="noopener">Source</a><a href="/">3D view</a></div>
 <div hidden id="quickTargets"><button id="pxMore"></button><button id="pxHome"></button></div>
-<script>(()=>{const catalogue=${read('catalog.json')},replayTracks=${read('tracks.json')};
+<script>(()=>{const catalogue=${catalogueJSON},replayTracks=${read('tracks.json')};
 const jplURL=${sourceHelper}
 ${read('quick.js')}
 ${read('discovery.js')}

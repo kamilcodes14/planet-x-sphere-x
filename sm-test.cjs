@@ -13,7 +13,7 @@ async function verify(){
  assert.equal(await check('https://other.invalid',host),403);
  assert.equal(await check('https://other.invalid','other.invalid'),403);
  assert.equal(calls,2);global.fetch=oldFetch;
- const context=vm.createContext({items:()=>[],console,document:{},window:{},cleaned:[],values:require('./catalog.json')});
+ const context=vm.createContext({items:()=>[],console,document:{},window:{},cleaned:[],values:require('./catalogue.cjs')});
  vm.runInContext(fs.readFileSync('spacemind.js','utf8')+'\nObject.assign(globalThis,{unique,relevant,period,trimAnswer,questionFor})',context);
  const first=await vm.runInContext("var chatId=null; async function initialize(){chatId='unit'}; var client={functions:{invoke:async (path,opts)=>({data:opts.body})}};callService('research',{question:'ok'})",context);
  assert.equal(first.chat_id,'unit');

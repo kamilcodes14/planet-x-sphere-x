@@ -1,17 +1,3 @@
-// Telescope mosaics are projected on the existing sky targets. The long side
-// is in compressed scene units. Keep the two Sagittarius nebulae separate.
-const deepSky = {
- whirlpool: {span:190, pixels:8192, aspect:8192/5688, feather:.65,
-  credit:'NASA, ESA, S. Beckwith (STScI) and the Hubble Heritage Team (STScI/AURA)'},
- crab: {span:145, pixels:3864, aspect:1, feather:.70,
-  credit:'NASA, ESA, J. Hester and A. Loll (Arizona State University)'},
- orion: {span:78, pixels:8192, aspect:1, feather:.34, view:[.2,1,.5],
-  credit:'NASA, ESA, M. Robberto (STScI/ESA) and the Hubble Space Telescope Orion Treasury Project Team'},
- redspider: {span:56, view:[1,-.46,-.35], pixels:3204, aspect:3204/1784, feather:.52,
-  credit:'ESA/Garrelt Mellema (Leiden University, the Netherlands)'},
- trifid: {span:78, view:[1,.28,-.48], pixels:5752, aspect:3496/5752, feather:.32,
-  credit:'ESO', source:'https://www.eso.org/public/images/eso0930a/'}
-};
 const skyLoader = new THREE.TextureLoader();
 
 // Follow the brightness of the outer filaments as the field fades to space.
@@ -47,7 +33,7 @@ function showPhoto(k, texture){
   sprite.scale.set(field.width,field.height,1);
   field.ready=true;
   const label=info[k];
-  label[0]=catalogue[k].g.toUpperCase()+' · '+(field.source?'ESO':'HUBBLE');
+  label[0]=catalogue[k].g.toUpperCase()+' · '+(field.telescope||(k==='trifid'?'ESO':'Hubble')).toUpperCase();
   label[2]=label[2].split(' This is an illustrative model')[0]+' Telescope image projected at an illustrative scale.';
   label[3]='Deep sky';
   label[4]=field.credit;
@@ -56,6 +42,7 @@ function showPhoto(k, texture){
  mat.map=texture;
 }
 
+function initPhotos(){
 for(const [k,field] of Object.entries(deepSky)){
  const group=objects[k], sprite=group.children.find(child=>child.isSprite);
  field.sprite=sprite;
@@ -63,7 +50,8 @@ for(const [k,field] of Object.entries(deepSky)){
  field.height=field.span/Math.max(1,field.aspect);
  // The legacy spherical pick mesh can span two nearby catalogue objects.
  // Use the actual image bounds, including Whirlpool's companion, instead.
- group.children.find(child=>child.isMesh).raycast=()=>{};
+ const hit=group.children.find(child=>child.isMesh);
+ if(hit)hit.raycast=()=>{};
  sprite.raycast=THREE.Sprite.prototype.raycast;
  sprite.scale.set(field.span,field.span,1);
  group.userData.r=field.height/2;
@@ -72,6 +60,8 @@ for(const [k,field] of Object.entries(deepSky)){
   if(!field.full)showPhoto(k,texture);
   else if(follow!==k)releasePhoto(k);
  });
+}
+
 }
 
 // Return to the small map when leaving a target. If its preview failed,
