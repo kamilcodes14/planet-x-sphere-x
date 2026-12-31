@@ -72,7 +72,10 @@ focus=function(k){
  if(!objects[k])return;
  tour=false;if(ui('pxCompare').value===k)ui('pxCompare').value=k==='earth'?'moon':'earth';requestNo++;ui('pxResult').textContent='';baseFocus(k);
  ui("pxLens").hidden=true;
- if(deepSky[k])ui('pxFlight').href='./flight.html#'+k;
+ const flightKey=({hip32349:'sirius',hip71683:'alpha',hip91262:'vega'})[k]||
+  (deepSky[k]||['sun','mercury','venus','earth','moon','mars','jupiter','saturn','uranus','neptune','betelgeuse','blackhole','andromeda'].includes(k)?k:'earth');
+ ui('pxSkyTour').href='./universe.html#'+flightKey;
+ if(deepSky[k])ui('pxFlight').href=ui('pxSkyTour').href;
  updateSystem();zoom(k);focusPhoto(k);orbitPaths();lastPaint=0;
  details.hidden=!!deepSky[k];ui('pxMore').textContent=details.hidden?'Data ▾':'Data ▴';details.scrollTop=0;
  ui('pxTitle').textContent=info[k][1];

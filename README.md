@@ -30,9 +30,15 @@ Open `/#gravity` or press Gravity to launch a massless probe tangentially around
 
 Open `/#photon` or press Photon for fixed-epoch light travel. Use the close button or Escape to return to the solar view. The lightweight /explore.html page retains the 2D versions for browsers without WebGL. Run `node explore-test.cjs` for orbital energy, impact, circular orbit and other experiment checks.
 
+## Continuous universe preview
+
+Open `/universe.html#earth` or select **3D flight**. **Start journey** takes one camera from Earth past Saturn, out through the Solar System to Sirius, Orion, the Milky Way, Andromeda and Whirlpool. Pause or resume along the way. **Destinations** opens 27 locations, including `#blackhole`. Select the name of a nebula or galaxy for front, tilt and side views. Drag to orbit and scroll or pinch to zoom. Free flight uses WASD, Q and E, or the on-screen arrows. Press R to recenter.
+
+The viewer uses heliocentric coordinates in light-years and camera-relative rendering. Planet positions and approximate orbit paths come from the fixed reference snapshot. Stellar and deep-sky positions use the project’s catalogue. Sun placement follows the measured distance to Sagittarius A*, but the external Milky Way and the three-dimensional depths of nebulae and galaxies are reconstructions. The simulation accelerates travel, adjusts exposure, uses camera-relative illumination and reduces detail in motion. See [sky credits](universe/SKY.md) and [planet credits](universe/PLANETS.md). Run `node universe-test.cjs` to exercise the camera and coordinate transforms.
+
 ## Deep-sky flight
 
-Open `/flight.html#whirlpool` or choose **Explore 3D** in a telescope view. Choose the object name to see all nine destinations. Drag to orbit and scroll or pinch to zoom. **Fly inside** switches to free flight. Drag to look, use WASD to move, E or Q to rise or descend, and Shift for extra speed. On a touchscreen, hold the arrow controls. Escape or **Exit flight** returns to the exterior.
+The separate nine-object viewer remains available at `/flight.html#whirlpool`. Choosing **Explore 3D** in the observatory opens the continuous viewer at the selected object. Choose the object name to see all nine destinations. Drag to orbit and scroll or pinch to zoom. **Fly inside** switches to free flight. Drag to look, use WASD to move, E or Q to rise or descend, and Shift for extra speed. On a touchscreen, hold the arrow controls. Escape or **Exit flight** returns to the exterior.
 
 Flight requires WebGL 2. A ray marcher integrates light and dust absorption through a 3D volume. The telescope images constrain colour and projected structure. The model estimates depth, with a warped disc and companion for M51, an inclined dust ring for M104, a shell for the Crab and bipolar lobes for the Red Spider. Stellar positions inside each object and the scale of the flight are illustrative. **Telescope** returns to the higher-resolution image.
 

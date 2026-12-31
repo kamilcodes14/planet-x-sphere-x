@@ -66,6 +66,7 @@ change("send(q);","send(q,false,'',holder._target);");
 s=require('./black-hole.cjs')(s);
 put('index.html',s);
 require('./flight/build.cjs')();
+require('./universe/build.cjs')();
 for(const [name,path] of Object.entries(require('./vendor.json'))){
  let bytes=fs.readFileSync(path);put('vendor/'+name,bytes)
 }
