@@ -29,3 +29,23 @@ Run `node mission-test.cjs` as well as `node test.cjs`. The mission tables use J
 Open `/#gravity` or press Gravity to launch a massless probe tangentially around the rendered Earth. The trajectory uses Earth-local distances, a spherical radius of 6,371 km and a two-body velocity Verlet integrator with four-second steps. The path ends at the interpolated surface crossing or after three simulated hours. Drag, perturbations and oblateness are excluded. The blue line shows the prediction and the gold trail shows elapsed motion. A 2,000 km initial altitude separates the track from the illustrated atmosphere.
 
 Open `/#photon` or press Photon for fixed-epoch light travel. Use the close button or Escape to return to the solar view. The lightweight /explore.html page retains the 2D versions for browsers without WebGL. Run `node explore-test.cjs` for orbital energy, impact, circular orbit and other experiment checks.
+
+## Deep-sky images
+
+Open `/#whirlpool`, `/#orion`, `/#crab`, `/#redspider` or `/#trifid` in the observatory. Use the arrows to switch objects, + or pinch to zoom, and drag to pan. Select the zoom value to fit the object again. The Data button opens the coordinates and image credit. Andromeda retains its interactive star model.
+
+These are 2D telescope composites projected at the catalogue directions. Colours reflect the processing and filters of the published images. Apparent sizes, camera angles, background stars and depth are illustrative. The renderer softens the image edges and limits bloom. The small images in `deep-sky/preview` load first. Focusing a target requests its detailed JPEG locally. The original procedural models remain available if the files cannot load.
+
+| Target | Telescope image and credit |
+| --- | --- |
+| [Whirlpool and NGC 5195](https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-51/) | Hubble · NASA, ESA, S. Beckwith (STScI) and the Hubble Heritage Team (STScI/AURA) |
+| [Crab](https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-1/) | Hubble · NASA, ESA, J. Hester and A. Loll (Arizona State University) |
+| [Orion](https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-42/) | Hubble · NASA, ESA, M. Robberto (Space Telescope Science Institute/ESA) and the Hubble Space Telescope Orion Treasury Project Team. [Detailed mosaic via Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Orion_Nebula_-_Hubble_2006_mosaic_18000.jpg) |
+| [Red Spider](https://science.nasa.gov/missions/hubble/hubble-spins-a-web-into-a-giant-red-spider-nebula/) | Hubble · ESA/Garrelt Mellema (Leiden University, the Netherlands) |
+| [Trifid](https://www.eso.org/public/images/eso0930a/) | MPG/ESO 2.2-metre telescope · ESO under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+
+See [NASA media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/), [ESA/Hubble image use](https://esahubble.org/copyright/) and [ESO image use](https://www.eso.org/public/outreach/copyright/).
+
+### Close views
+
+The 2K map stays in place while visible tiles load at higher magnification. Tiles are JPEG encodings of the same registered observation at up to 8,192 pixels across. They are released when they move out of view. The detailed source files are [Whirlpool](https://commons.wikimedia.org/wiki/File:Messier51_sRGB.jpg), [Orion](https://commons.wikimedia.org/wiki/File:Orion_Nebula_-_Hubble_2006_mosaic_18000.jpg), [Crab](https://commons.wikimedia.org/wiki/File:Crab_Nebula.jpg), [Red Spider](https://commons.wikimedia.org/wiki/File:NGC6537.jpg) and [Trifid](https://cdn.eso.org/images/large/eso0930a.jpg). Run `node deep-sky-test.cjs` to check the asset sets, camera framing and texture lifecycle.

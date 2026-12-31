@@ -54,6 +54,7 @@ ui('findBody').onkeydown=e=>{if(e.key==='Enter')list.querySelector('.si:not([hid
 const baseFocus=focus;
 function zoom(k){
  const d=catalogue[k],o=objects[k];
+ if(deepSky[k])return framePhoto(k);
  if(d?.g==='Mission'&&!localPos[k])off.set(8,10,30);
  if(d?.er){off.set(4,10,14);return}
  if(d?.added){
@@ -64,8 +65,10 @@ function zoom(k){
 focus=function(k){
  if(!objects[k])return;
  tour=false;if(ui('pxCompare').value===k)ui('pxCompare').value=k==='earth'?'moon':'earth';requestNo++;ui('pxResult').textContent='';baseFocus(k);
- updateSystem();zoom(k);orbitPaths();lastPaint=0;
- details.hidden=false;ui('pxMore').textContent='Data ▴';details.scrollTop=0;
+ ui("pxLens").hidden=true;
+ updateSystem();zoom(k);focusPhoto(k);orbitPaths();lastPaint=0;
+ details.hidden=!!deepSky[k];ui('pxMore').textContent=details.hidden?'Data ▾':'Data ▴';details.scrollTop=0;
+ ui('pxTitle').textContent=info[k][1];
  if(innerWidth<901)document.body.classList.add('side-off')
 };
 function resetScene(){ui('resetAngle').click();controls.minDistance=1;camera.near=.1;camera.updateProjectionMatrix()}
@@ -149,6 +152,7 @@ function readings(k){
    lines.push('Display distances compressed · model size and attitude illustrative')
   }
  }
+ if(deepSky[k]?.ready)lines.push('Telescope image · illustrative scale',deepSky[k].credit);
  if(d.added&&!d.sky)lines.push('Illustrative geometry');
  return lines.join('\n')
 }
@@ -188,6 +192,13 @@ function drawHUD(){
  if(document.activeElement!==ui('pxDate'))ui('pxDate').value=time.slice(0,16);
  ui('pxPlay').setAttribute('aria-label',running?'Pause simulation':'Resume simulation');ui('pxPlay').textContent=running?'Ⅱ':'▶';
  ui('pxHint').textContent='Compressed view'+' · '+time.slice(11,19)+' UTC · '+(info[selected]?.[1]||'')+(snap?' · JPL mix':'');
+ const field=deepSky[follow],credit=ui('pxPhoto');
+ credit.hidden=!field?.ready;
+ if(!credit.hidden){
+  credit.href=field.source||catalogue[follow].url;
+  credit.textContent=field.source?'ESO · La Silla':'Hubble · '+(follow==='redspider'?'ESA':'NASA / ESA');
+  credit.title=field.credit;
+ }
  if(details.hidden)return;
  ui('pxTitle').textContent=info[selected]?.[1];ui('pxNumbers').textContent=readings(selected);
  ui('pxSource').href=source(d);ui('pxCheck').disabled=!d?.id||d.id===10;
@@ -207,6 +218,7 @@ window.addEventListener('resize',()=>{if(innerWidth<901)document.body.classList.
 const targetTag=document.createElement('div');ui('labels').append(targetTag);
 function distributeLabels(){
  const chosen=objects[selected],d=catalogue[selected];
+ if(deepSky[follow] && labs[follow])labs[follow].style.display='none';
  targetTag.style.display='none';
  if(showLab&&chosen?.visible&&d?.added){
   const p=chosen.position.clone().project(camera);
@@ -232,3 +244,19 @@ window.pxTarget=(key=selected)=>{
  const d=catalogue[key],name=info[key]?.[1]||d?.n;
  return {key,name,d,guide:info[key]?.[2],time:new Date(sim).toISOString(),summary:readings(key),source:source(d),method:model(key,d)}
 };
+ui('pxIn').onclick=()=>zoomPhoto(.625);
+ui('pxOut').onclick=()=>zoomPhoto(1.6);
+ui('pxFit').onclick=()=>zoomPhoto(Infinity);
+
+const photoKeys=Object.keys(deepSky);
+function nextPhoto(step){
+ const i=photoKeys.indexOf(follow);
+ if(i>=0)focus(photoKeys[(i+step+photoKeys.length)%photoKeys.length]);
+}
+ui('pxPrevImage').onclick=()=>nextPhoto(-1);
+ui('pxNextImage').onclick=()=>nextPhoto(1);
+function openPhoto(){
+ const key=location.hash.slice(1);
+ if(photoKeys.includes(key))focus(key);
+}
+window.addEventListener('hashchange',openPhoto);

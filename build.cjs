@@ -33,12 +33,22 @@ change('roughly 28 million','roughly 31 million');
 change('1,350 light-years','1,500 light-years');
 change('several thousand light-years','about 3,000 light-years');
 change('const ph=pt*.12;pg.position.set(PP.x+Math.cos(ph)*140,PP.y+Math.sin(ph)*60,PP.z+Math.sin(ph)*130);','pg.position.copy(PP);');
-change('let lastTour=0;', read('ephemeris.js')+'\nconst samples='+JSON.stringify(samples)+';const catalogue='+read('catalog.json')+';\n'+read('mission.js')+'\n'+read('science.js')+'\n'+read('orbits.js')+'\n'+read('sky.js')+'\n'+read('interface.js')+'\n'+read('photon.js')+'\nlet gravityTrip;(()=>{const replayTracks='+read('tracks.json')+';\n'+read('discovery.js')+'\n'+read('explore.js')+'\n'+read('gravity.js')+'\n})();'+'\nlet lastTour=0;');
+// Keep the archived procedural artwork as a small offline fallback.
+fs.cpSync('deep-sky','public/deep-sky',{recursive:true});
+change('const dnz=(S,seed,fn,starN,post)=>{','const dnz=(S,seed,fn,starN,post)=>{S=160;');
+for(const name of ['neb','spider']){
+ const start=s.indexOf('const '+name+'='),size=s.indexOf('const S=768,',start);
+ if(start<0||size<0)throw Error('Missing fallback for '+name);
+ s=s.slice(0,size)+s.slice(size).replace('const S=768,','const S=160,');
+}
+change('if(running){whirlSp.material.rotation+=.00008;orionSp.material.rotation+=.00003;crabSp.material.rotation-=.00003;}','');
+change('(function nbLoop(){requestAnimationFrame(nbLoop);if(running)tm.rotation+=.00004;})();','');
+change('let lastTour=0;', read('ephemeris.js')+'\nconst samples='+JSON.stringify(samples)+';const catalogue='+read('catalog.json')+';\n'+read('mission.js')+'\n'+read('science.js')+'\n'+read('orbits.js')+'\n'+read('sky.js')+'\n'+read('deep-sky.js')+'\n'+read('interface.js')+'\n'+read('photon.js')+'\nlet gravityTrip;(()=>{const replayTracks='+read('tracks.json')+';\n'+read('discovery.js')+'\n'+read('explore.js')+'\n'+read('gravity.js')+'\n})();'+'\nlet lastTour=0;');
 change('if(running){elapsed+=.004;', "if(ui('pxStudio')?.open){previousClock=performance.now();return}const delta=stepClock();if(running){elapsed+=delta*.24;");
 change("window.dispatchEvent(new CustomEvent('planetx:body-selected',{detail:{name:document.getElementById('name').textContent}}));","");
 change('place();voyUpdate();','place();voyUpdate();updateSystem();');
-change('controls.update();bhGuard();labels();','controls.update();bhGuard();labels();distributeLabels();drawHUD();lightTrip.update();gravityTrip.update();');
-change("select('planetx');loading", "select('earth');if(location.hash==='#photon')lightTrip.start();if(location.hash==='#gravity')gravityTrip.start();loading");
+change('controls.update();bhGuard();labels();','controls.update();bhGuard();photoBackground();labels();distributeLabels();drawHUD();lightTrip.update();gravityTrip.update();');
+change("select('planetx');loading", "select('earth');if(location.hash==='#photon')lightTrip.start();if(location.hash==='#gravity')gravityTrip.start();openPhoto();loading");
 change('fly-.02','fly-delta*.85');
 change('controls.target.lerp(o.position,.08);camera.position.lerp(_o.copy(o.position).add(off),.08);','const ease=fly===0?1:1-Math.exp(-delta*5);controls.target.lerp(o.position,ease);camera.position.lerp(_o.copy(o.position).add(off),ease);');
 change('class="sm-note">Connected to SpaceMind AI · Research · Live space data','class="sm-note" id="net">Guest research · Connects on request');
