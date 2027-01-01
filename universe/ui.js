@@ -18,14 +18,16 @@ function unit(d){
  return d.toLocaleString('en-US',{maximumFractionDigits:d>100?0:2})+' ly';
 }
 function descriptor(o){
+ if(o.id==='planetx')return 'Illustrative model';
  if(o.diameter)return num(o.diameter)+' km across';
  if(o.id==='solar')return 'Sun and eight planets';
  if(o.id==='milkyway')return 'Home of the Sun in the Orion Arm';
  if(o.id==='blackhole')return '4.297 million solar masses';
  return unit(o.ly)+' from Earth';
 }
-const categories={sun:'G-type star',earth:'Terrestrial planet',moon:'Natural satellite',mercury:'Terrestrial planet',mars:'Terrestrial planet',venus:'Terrestrial planet',jupiter:'Gas giant',saturn:'Gas giant',neptune:'Ice giant',uranus:'Ice giant',solar:'Planetary system',milkyway:'Barred spiral',blackhole:'Supermassive black hole',sirius:'Sirius A',alpha:'Sun-like star',vega:'A-type star',betelgeuse:'Red supergiant'};
+const categories={planetx:'Hypothetical planet',sun:'G-type star',earth:'Terrestrial planet',moon:'Natural satellite',mercury:'Terrestrial planet',mars:'Terrestrial planet',venus:'Terrestrial planet',jupiter:'Gas giant',saturn:'Gas giant',neptune:'Ice giant',uranus:'Ice giant',solar:'Planetary system',milkyway:'Barred spiral',blackhole:'Supermassive black hole',sirius:'Sirius A',alpha:'Sun-like star',vega:'A-type star',betelgeuse:'Red supergiant'};
 const facts={
+ planetx:'Planet X is a hypothesis. This invented world uses the original observatory artwork. Its size, orbit and location are illustrative.',
  earth:'Sunlight catches the cloud cover above the oceans. Orbit to the night side to find the lights of cities. The Moon is about 60 Earth radii away.',
  saturn:'Saturn’s rings are made largely of water ice. The dark Cassini Division separates the two main bright rings. Drag to see the ring plane edge-on.',
  solar:'The orbit lines follow the position and velocity of each planet in the reference snapshot. The Sun is about 30 astronomical units from Neptune.',
@@ -41,7 +43,8 @@ const facts={
 function mini(o){
  const a=document.createElement('i');
  a.className='mini'+(o.type==='world'?' mini-planet':'');
- if(o.type==='world'||o.type==='cloud'){
+ if(o.id==='planetx')a.style.background='radial-gradient(at 30% 25%,#e0fbff,#728dde 53%,#121832)';
+ else if(o.type==='world'||o.type==='cloud'){
   a.style.backgroundImage='url("icons/'+o.id+'.jpg")';
  }else{
   a.style.background=o.type==='lens'?'radial-gradient(#000 37%,#ffc36b 46%,#693318 56%,#110e11 75%)':o.type==='system'?'radial-gradient(#ffdc82 12%,#0c1729 20% 32%,#7293b5 36%,#081526 41% 54%,#8aaccd 59%,#0b1826 64%)':'radial-gradient(white,#'+(o.color||0x8ddcfe).toString(16)+' 32%,#253950 76%)';
@@ -110,6 +113,9 @@ function updateLabels(){
   if(close||!showNames||o.type==='system')continue;
   const d=o.range;
   const main=o===fly.target;
+  // The selected object's name already appears in the flight controls.
+  // Keep its image clear across portrait and landscape camera distances.
+  if(main&&o.type==='cloud'&&d*Math.min(1,w/h)<o.r*5)continue;
   const inFrame=main&&(fly.travel||fly.free)&&d>o.r*8;
   const local=o.type==='world'&&solar<140&&solar>.08&&d>o.r*1000&&d<Math.max(.01,solar*6)*AU;
   const stars=o.type==='star'&&p.length()>.018&&p.length()<250&&d>o.r*24;
@@ -200,9 +206,9 @@ for(const b of document.querySelectorAll('[data-key]')){
 window.addEventListener('keydown',e=>{
  if(e.ctrlKey||e.altKey||e.metaKey)return;
  if(e.code==='Escape'){
-  if(document.querySelector('.panel:not([hidden])'))panel();
-  else if(fly.travel||auto)manual();
-  else if(fly.free)visit(fly.target.id);
+  if(document.querySelector('.panel:not([hidden])')){e.preventDefault();panel()}
+  else if(fly.travel||auto){e.preventDefault();manual()}
+  else if(fly.free){e.preventDefault();visit(fly.target.id)}
   return;
  }
  if(e.target.tagName==='INPUT')return;
@@ -267,3 +273,15 @@ function loop(t){
 }
 visit(location.hash.slice(1)||'earth','orbit',false,true);
 requestAnimationFrame(loop);
+
+// When launched from the observatory, close this view without navigating
+// its parent. The telescope action explicitly selects the current object.
+if(window.parent!==window){
+ const send=(type,target)=>window.parent.postMessage({type,target},location.origin);
+ document.querySelector('.leave').onclick=e=>{e.preventDefault();send('px:return')};
+ $('telescope').onclick=e=>{e.preventDefault();send('px:return',fly.target.id)};
+ window.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!e.repeat&&!e.defaultPrevented&&e.target.tagName!=='INPUT')send('px:return');
+ });
+ send('px:flight-ready');
+}

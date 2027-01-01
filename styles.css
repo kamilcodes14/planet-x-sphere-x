@@ -101,3 +101,7 @@ body:has(#gTrip:not([hidden])) :is(#planetLanding,#resetAngle,#labels){display:n
 #pxDock #pxSkyTour{color:#b5ebff;background:#102837;padding:7px 8px;border-radius:9px}
 #pxFlight:hover,#pxDock #pxSkyTour:hover{background:#eefbff;color:#05131c}
 @media(max-width:560px){#pxLens:not([hidden]){left:50%;transform:translateX(-50%);bottom:66px}#pxDock #pxSkyTour{font-size:11px;padding:6px}}
+#pxFlightRoom{position:fixed;inset:0;padding:0;border:0;width:100vw;height:100dvh;max-width:none;max-height:none;background:#03070d;color:#cceaff;margin:0;overflow:hidden}
+#pxFlightRoom::backdrop{background:#020408}
+#pxFlightRoom iframe{border:0;display:block;width:100%;height:100%}
+#pxFlightRoom button{position:absolute;z-index:2;top:16px;right:18px;padding:10px 14px;background:#0e1a29;color:inherit;border:1px solid #a3cbef55;border-radius:22px;cursor:pointer}

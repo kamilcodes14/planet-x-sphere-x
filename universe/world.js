@@ -25,6 +25,8 @@ function createAtlas(THREE,catalogue,fields){
   if(id==='moon')p.add(objects.earth.pos);
   add(id,data.n,'Solar System','world',p,data.r*km,{diameter:2*data.r,ref:data.ref});
  }
+ // A speculative destination only. Never use this illustrative location in the ephemeris.
+ add('planetx','Planet X','Solar System','world',orbital([412,-255,127]),2.9*objects.earth.r,{hypothetical:true});
  add('solar','Solar System','Solar System','system',new V(),31*AU,{});
  for(const [id,k,radius,color] of [['sirius','hip32349',1.71,0xbacfff],['alpha','hip71683',1.22,0xffe0a3],['vega','hip91262',2.36,0xd9ecff],['betelgeuse','betelgeuse',764,0xff8350]]){
   const data=catalogue[k];

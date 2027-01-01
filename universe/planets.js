@@ -1,4 +1,4 @@
-// Standalone, camera-lit solar portraits for the continuous observatory.
+// Shared by the flight viewer and the ephemeris-driven observatory.
 // All distances in a portrait are expressed in equatorial radii.
 function createPlanets(invalidate){
  const globe=new THREE.SphereGeometry(1,128,80);
@@ -15,6 +15,7 @@ function createPlanets(invalidate){
  // Orientation around the line of sight, pole tilt, starting longitude,
  // visual rotation rate in turns / second and polar to equatorial radius.
  const poses={
+  planetx:[-.36,.17,.25,.0015,1],
   sun:[-.12,0,.1,.0007,1],
   earth:[-.21,.13,.332,.0015,.997],
   moon:[-.06,.03,.249,.0004,1],
@@ -30,7 +31,7 @@ function createPlanets(invalidate){
   varying vec3 N,V,P,L;
   varying vec2 tex;
   uniform float polar;
-  const vec3 lightDir=vec3(-.84,.39,.50);
+  uniform vec3 lightDir;
   void main(){
     vec4 mv=modelViewMatrix*vec4(position,1.);
     N=normalMatrix*normal;
@@ -47,7 +48,7 @@ function createPlanets(invalidate){
   varying vec3 N,V,P,L;
   varying vec2 tex;
   uniform float gain,time;
-  const vec3 lightDir=vec3(-.84,.39,.50);
+  uniform vec3 lightDir;
  `;
  const bands=`
   float band(float r,float a,float b,float blur){
@@ -159,12 +160,14 @@ function createPlanets(invalidate){
    #endif
    gl_FragColor=vec4(hue*max(.85,gain),strength);
   }`;
- function make(key){
+ function make(key,{orbital=false,lightDir=new THREE.Vector3(-.84,.39,.50)}={}){
   const [roll,tilt,offset,speed,polar]=poses[key];
   const root=new THREE.Group(),axis=new THREE.Group();
-  axis.rotation.set(tilt,0,roll,'ZXY');
+  if(!orbital)axis.rotation.set(tilt,0,roll,'ZXY');
   root.add(axis);
-  const uniforms={time,gain,offset:{value:offset},speed:{value:speed},polar:{value:polar}};
+  // The observatory supplies the polar axis, rotation angle and actual solar
+  // direction. The flight viewer uses its own steady portrait light.
+  const uniforms={time,gain,lightDir:{value:lightDir},offset:{value:offset},speed:{value:orbital?0:speed},polar:{value:polar}};
   const defines={[key.toUpperCase()]:1};
   function mesh(geometry,fragmentShader,data,options={}){
    const material=new THREE.ShaderMaterial({vertexShader:vertex,fragmentShader,uniforms:{...uniforms,...data},defines,...options});
@@ -172,12 +175,13 @@ function createPlanets(invalidate){
    axis.add(object);
    return object;
   }
-  const mapsForGlobe={surfaceMap:texture(key)};
+  const mapsForGlobe={surfaceMap:key==='planetx'?{value:planetXMap()}:texture(key)};
   if(key==='earth'){
    mapsForGlobe.clouds=texture('clouds');
    mapsForGlobe.night=texture('night');
   }
   const body=mesh(globe,surface,mapsForGlobe);
+  body.name='surface';
   body.scale.y=polar;
   if(key==='sun'||key==='earth'){
    const radius=key==='sun'?2:1.092;
@@ -185,6 +189,7 @@ function createPlanets(invalidate){
    const glow=mesh(globe,halo,{radius:{value:radius},hue:{value:hue}},
      {side:THREE.BackSide,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false});
    glow.scale.set(radius,radius*polar,radius);
+   glow.raycast=()=>{};
   }
   if(key==='saturn'){
    const rings=new THREE.RingGeometry(1.225,2.336,256).rotateX(-Math.PI/2);

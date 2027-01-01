@@ -1,6 +1,6 @@
 # Planet imagery
 
-The explorer projects still maps onto three-dimensional globes. The illumination is fixed relative to the camera for viewing from any direction. Rotation rates, viewing angles and colors are illustrative. Cloud drift, ocean reflections, the solar glow and the shadows in Saturn’s rings are calculated in the viewer. These views do not depict current weather or the present phase of a planet.
+The explorer projects still maps onto three-dimensional globes. The observatory lights the planets from the simulated Sun. In 3D flight, the light stays fixed relative to the camera so you can inspect any side. Planet X uses the original project’s artwork. Its location, size and appearance are hypothetical. Rotation rates, viewing angles and colors are illustrative. Cloud drift, ocean reflections, the solar glow and the shadows in Saturn’s rings are calculated in the viewer. These views do not depict current weather or the present phase of a planet.
 
 ## Earth, Moon, Mars and Neptune
 

@@ -46,7 +46,9 @@ for(const name of ['neb','spider']){
 change('if(running){whirlSp.material.rotation+=.00008;orionSp.material.rotation+=.00003;crabSp.material.rotation-=.00003;}','');
 change('(function nbLoop(){requestAnimationFrame(nbLoop);if(running)tm.rotation+=.00004;})();','');
 change('let lastTour=0;', read('ephemeris.js')+'\nconst samples='+JSON.stringify(samples)+';const catalogue='+catalogueJSON+';\n'+read('mission.js')+'\n'+read('science.js')+'\n'+read('orbits.js')+'\n'+read('sky.js')+'\n'+photoConfig+read('deep-sky.js')+'\n'+read('interface.js')+'\n'+read('photon.js')+'\nlet gravityTrip;(()=>{const replayTracks='+read('tracks.json')+';\n'+read('discovery.js')+'\n'+read('explore.js')+'\n'+read('gravity.js')+'\n})();'+'\nlet lastTour=0;');
-change('if(running){elapsed+=.004;', "if(ui('pxStudio')?.open){previousClock=performance.now();return}const delta=stepClock();if(running){elapsed+=delta*.24;");
+change('let lastTour=0;',read('universe/planets.js')+'\n'+read('observatory-planets.js')+'\n'+read('observatory-flight.js')+'\nlet lastTour=0;');
+change('sunU.t.value=elapsed*10;', 'sunU.t.value=elapsed*10;observatoryPlanets.update(elapsed/.24);');
+change('if(running){elapsed+=.004;', "if(flightRoom.open||ui('pxStudio')?.open){previousClock=performance.now();return}const delta=stepClock();if(running){elapsed+=delta*.24;");
 change("window.dispatchEvent(new CustomEvent('planetx:body-selected',{detail:{name:document.getElementById('name').textContent}}));","");
 change('place();voyUpdate();','place();voyUpdate();updateSystem();');
 change('controls.update();bhGuard();labels();','controls.update();bhGuard();photoBackground();labels();distributeLabels();drawHUD();lightTrip.update();gravityTrip.update();');

@@ -9,6 +9,8 @@ const centered=o=>assert(forward().distanceTo(o.pos.clone().sub(fly.pos).normali
 const close=(x,y,eps)=>assert(Math.abs(x-y)<eps,`${x} vs ${y}`);
 close(AU/km,149597870.7,.001);
 close(objects.earth.r/km,6371,.001);
+assert.equal(objects.planetx.hypothetical,true);
+assert.equal(objects.planetx.ref,undefined);
 close(objects.moon.pos.distanceTo(objects.earth.pos)/km,363218,1);
 close(objects.sirius.pos.length(),8.6,.02);
 close(objects.andromeda.pos.length(),2500000,1);
