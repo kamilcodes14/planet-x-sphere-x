@@ -236,6 +236,17 @@ function localAnswer(job){
   return {label:'Evidence · Galileo magnetometer',
    answer:'Galileo measured a changing magnetic field around Europa as Jupiter’s field varied. The pattern is consistent with currents induced in a global conducting layer [1]. A salty liquid ocean beneath the ice is the leading explanation [2]. This is indirect evidence. It does not establish the presence of life.',
    citations:[europaInduction,europaFacts]};
+ if(t.d?.gm&&t.d.r&&t.key!=='earth'&&/\bearth\b/i.test(q)&&
+    /\b(gravity|gravitational acceleration)\b/i.test(q)&&
+    /compar|difference|stronger|weaker|relative|versus|\bvs\b|fraction|ratio|percent|times/i.test(q)&&
+    !/orbit|altitude|above|underground|below|why/i.test(q)){
+  const earth=window.pxTarget('earth');
+  const g=1000*t.d.gm/t.d.r**2,g0=1000*earth.d.gm/earth.d.r**2;
+  const ratio=(100*g/g0).toPrecision(3);
+  return {label:'Calculated · spherical approximation',
+   answer:'At its mean radius, '+t.name+' has a gravitational acceleration of '+g.toPrecision(4)+' m/s², about '+ratio+'% of Earth’s '+g0.toPrecision(4)+' m/s². This uses GM/r² for each body and ignores rotation and local terrain.',
+   citations:unique([...refs(t),...refs(earth)])}
+ }
  if(t.d?.gm&&t.d.r&&/\b(gravity|escape velocity|escape speed|surface acceleration)\b/i.test(q)&&!/why|compare|orbit|altitude|above|changes?|difference|versus/i.test(q)){
   const {gm,r}=t.d;
   return {label:'Calculated · spherical approximation',answer:t.name+' at its mean radius of '+r.toLocaleString('en-US')+' km has gravitational acceleration '+(1000*gm/r**2).toPrecision(4)+' m/s² and escape speed '+Math.sqrt(2*gm/r).toPrecision(4)+' km/s. These use GM/r² and √(2GM/r), ignoring rotation, atmosphere and terrain.',citations:refs(t)};
@@ -276,10 +287,10 @@ async function answerJob(job){
  if(/(?:current|latest|live|today).*(?:solar activity|solar flare|space weather)|^(?:solar activity|space weather)\??$/i.test(q))return live('weather',t,q);
  const local=localAnswer(job);if(local)return local;
  const prior=history.get(t.key)||[];
- const context=action==='overview'||/\b(orbit|ephemeris|distance|position|measurements?|speed|velocity|radius|gravity|spin|simulation)\b/i.test(q);
+ const context=t.field||action==='overview'||/\b(orbit|ephemeris|distance|position|measurements?|speed|velocity|radius|gravity|spin|simulation)\b/i.test(q);
  const followUp=/^(?:it|its|why|and|then|how (?:about|does it|did it)|what about)\b/i.test(q)&&!identify(q);
  const prompt=(action==='overview'?'Give a concise scientific overview of '+t.name+' and explain the selected measurements.':q)+'\nTarget: '+t.name+'. Resolve pronouns to this object. Use sources directly about this target. Separate calculations and estimates from measurements. Never infer facts from simulated sizes or positions. If search coverage is limited, say what you could not verify without implying the evidence does not exist.'+
- (context?'\nObservatory, '+t.time+': '+t.summary:'')+(followUp&&prior.length?'\nRecent questions and answers for this target: '+prior.join(' | '):'');
+ (context?'\nObservatory, '+t.time+': '+t.summary:'')+(t.field?'\nSimulated field exercise. Measurements below are synthetic. '+t.fieldContext:'')+(followUp&&prior.length?'\nRecent questions and answers for this target: '+prior.join(' | '):'');
  const data=await callService('research',{question:prompt.slice(0,3200),depth:'technical',use_web:null});
  const tool=data.citations?.find(c=>c.origin==='spacemind-tool-v1');
  if(tool){
@@ -360,3 +371,16 @@ function onTarget(e){
 // The Explorer uses the same vetted source selection and session as chat.
 window.pxQuestion=questionFor;
 window.pxLiterature=literature;
+
+// Same-origin field viewer. Only expose the question interface. Credentials
+// and chat state stay in the parent and never cross the frame boundary.
+window.pxFieldAsk=async function(key,question,summary){
+ const t=window.pxTarget(key);
+ if(!t?.d||!question.trim())throw Error('Unknown target');
+ const q=question.trim().slice(0,500);
+ const action=/^(find |show )?(research )?papers?\b/i.test(q)?'papers':'chat';
+ const request=action==='chat'&&distancePair(q);
+ const pair=request&&request.other!==key?{other:window.pxTarget(request.other),value:window.pxSeparation(key,request.other)}:null;
+ const r=await answerJob({q,action,pair,t:{...t,field:true,fieldContext:String(summary).slice(0,450)}});
+ return {answer:r.answer,label:r.label,citations:unique(r.citations||[]).slice(0,5),warnings:r.warnings||[]};
+};

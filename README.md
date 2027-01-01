@@ -71,3 +71,11 @@ See [NASA media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-me
 ### Close views
 
 The 2K map stays in place while visible tiles load at higher magnification. Tiles are JPEG encodings of the same registered observation at up to 8,192 pixels across. They are released when they move out of view. The detailed source files are [Whirlpool](https://commons.wikimedia.org/wiki/File:Messier51_sRGB.jpg), [Orion](https://commons.wikimedia.org/wiki/File:Orion_Nebula_-_Hubble_2006_mosaic_18000.jpg), [Crab](https://commons.wikimedia.org/wiki/File:Crab_Nebula.jpg), [Red Spider](https://commons.wikimedia.org/wiki/File:NGC6537.jpg) and [Trifid](https://cdn.eso.org/images/large/eso0930a.jpg). Run `node deep-sky-test.cjs` to check the asset sets, camera framing and texture lifecycle.
+
+## Field expeditions
+
+Open the **Expeditions** menu in the observatory or use **Start expedition** in 3D flight. Direct entry points include `/#expedition-moon`, `/#expedition-mars` and `/#expedition-jupiter`. The destination menu switches between 19 worlds and five Mars landing sites. X returns to the observatory. The field guide retains access to the original landers and Jupiter escape.
+
+Drag to look, move with WASD or the touch stick, and press E to use equipment. The map (M) supports quick travel in Explore and waypoints in Survival. The mission log (L) records progress per site in browser storage. SpaceMind offers local mission guidance and the observatory's research service. Online research requires the hosted app.
+
+Run `npm run build` followed by `node expeditions-test.cjs` and `node sm-test.cjs`. See [terrain and mission assumptions](expeditions/TERRAIN.md) for data sources, scientific models and limits.

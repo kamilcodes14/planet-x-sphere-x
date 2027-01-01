@@ -87,6 +87,7 @@ function panel(id){
 function refresh(){
  const o=fly.target,travel=fly.travel,active=travel||auto;
  $('title').textContent=o.name;
+ $('expedition').hidden=!(o.type==='star'||o.type==='lens'||(o.type==='world'&&!o.hypothetical));
  document.title=o.name+' · Planet X';
  $('eyebrow').textContent=travel?(paused?'Flight paused':'Approaching'):fly.free?'Free flight':o.group;
  $('meta').textContent=(categories[o.id]||o.number)+'  ·  '+descriptor(o);
@@ -178,6 +179,11 @@ function play(){
   else visit('earth','orbit',true);
  }else{paused=!paused;dirty=true;refresh()}
 }
+$('expedition').onclick=()=>{
+ const key=fly.target.id;
+ if(window.parent!==window)window.parent.postMessage({type:'px:expedition',target:key},location.origin);
+ else location.href='./#expedition-'+({alpha:'hip71683',sirius:'hip32349',vega:'hip91262'}[key]||key);
+};
 $('pick').onclick=()=>panel('library');$('help').onclick=()=>panel('about');
 $('detail').onclick=()=>panel('facts');
 $('query').oninput=library;

@@ -105,3 +105,7 @@ body:has(#gTrip:not([hidden])) :is(#planetLanding,#resetAngle,#labels){display:n
 #pxFlightRoom::backdrop{background:#020408}
 #pxFlightRoom iframe{border:0;display:block;width:100%;height:100%}
 #pxFlightRoom button{position:absolute;z-index:2;top:16px;right:18px;padding:10px 14px;background:#0e1a29;color:inherit;border:1px solid #a3cbef55;border-radius:22px;cursor:pointer}
+#pxDock #pxExpedition,#pxDock #pxVisit{background:#2a2116;color:#ffda93;border-color:#ffda9359}
+#pxDock #pxExpedition:hover,#pxDock #pxVisit:hover{background:#ffe1a2;color:#0a0e12}
+@media(min-width:901px) and (max-width:1280px){#pxBar{gap:4px}#pxDock #pxBar :is(input,button,select){padding-inline:6px;font-size:11px}}
+@media(max-width:510px){#pxDock #pxBar{max-width:calc(100vw - 24px)}#pxDate{max-width:143px}#pxBar{padding:4px;gap:3px}#pxDock #pxBar :is(button,select){padding-inline:4px}}

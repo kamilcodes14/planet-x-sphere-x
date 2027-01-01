@@ -1,0 +1,40 @@
+# Planet X / Sphere X · Expedition terrain
+
+The Moon and Mars landscapes use regional elevations from spacecraft laser altimeters. The bases, equipment and field activities are fictional. A site marker identifies the centre of a terrain sample. It does not identify a surveyed landing zone, an actual installation or the location of an individual rock or ice deposit.
+
+## Site coordinates and data
+
+Coordinates use north-positive latitude and east-positive longitude. The links open the NASA Planetary Data System (PDS) product labels. Each label describes the corresponding image file, projection, scaling and data credits.
+
+| Region | Latitude | Longitude | Elevation product |
+|---|---:|---:|---|
+| Moon · Shackleton region | 89.70° S | 0° E | [LDEM_875S_20M](https://imbrium.mit.edu/DATA/LOLA_GDR/POLAR/IMG/LDEM_875S_20M.LBL) |
+| Mars · Jezero Crater | 18.44° N | 77.45° E | [MEGT44N000HB](https://pds-geosciences.wustl.edu/mgs/mgs-m-mola-5-megdr-l3-v1/mgsl_300x/meg128/megt44n000hb.lbl) |
+| Mars · Olympus Mons | 18.65° N | 226.20° E | [MEGT44N180HB](https://pds-geosciences.wustl.edu/mgs/mgs-m-mola-5-megdr-l3-v1/mgsl_300x/meg128/megt44n180hb.lbl) |
+| Mars · Valles Marineris | 13.90° S | 300.80° E | [MEGT00N270HB](https://pds-geosciences.wustl.edu/mgs/mgs-m-mola-5-megdr-l3-v1/mgsl_300x/meg128/megt00n270hb.lbl) |
+| Mars · Gale Crater | 4.59° S | 137.44° E | [MEGT00N090HB](https://pds-geosciences.wustl.edu/mgs/mgs-m-mola-5-megdr-l3-v1/mgsl_300x/meg128/megt00n090hb.lbl) |
+| Mars · North polar cap | 87.00° N | 0° E | [MEGT_N_128_1](https://pds-geosciences.wustl.edu/mgs/mgs-m-mola-5-megdr-l3-v1/mgsl_300x/polar/megt_n_128_1.lbl) |
+
+**Moon.** The Lunar Orbiter Laser Altimeter (LOLA) aboard NASA's Lunar Reconnaissance Orbiter supplied the south polar grid (LRO-L-LOLA-4-GDR-V1.0). The 257 × 257 sample crop covers about 5.1 km on each side. The polar stereographic map has a nominal spacing of 20 m. Multiplying a signed sample by 0.5 gives height in metres above a reference sphere of radius 1,737,400 m.
+
+**Mars.** The Mars Orbiter Laser Altimeter (MOLA) aboard NASA's Mars Global Surveyor supplied the Mission Experiment Gridded Data Records (MGS-M-MOLA-5-MEGDR-L3-V1.0). Heights are in metres relative to the Martian areoid, a gravitational reference surface. Each crop has 119 × 119 samples. The four low-latitude grids have 128 samples per degree, about 463 m north to south and slightly less east to west. The north polar stereographic grid uses 460 m spacing. Its original unsigned samples convert to metres by multiplying by 0.25 and subtracting 8,000.
+
+## How to interpret the view
+
+- Grid spacing describes the published map. Gaps between laser tracks can contain interpolated elevations. The nominal spacing and stored height increments do not establish the accuracy at a particular point.
+- The landscape uses a local tangent plane with east along +X, north along −Z and up along +Y. It interpolates between adjacent samples, subtracts the elevation at the site centre and approximates the drop from planetary curvature. The base footprint is levelled. Beyond each crop the grid holds the nearest edge values.
+- Close-up ridges, craters, rocks, grain, frost, dust and some distant relief are generated for exploration. The terrain on Mercury, Titan, Europa, Enceladus and Pluto is illustrative. Readings and weather in an exercise are simulated.
+- [Astronomy Engine](https://github.com/cosinekitty/astronomy) supplies body orientations and positions for the Sun as seen from the Moon, Mars, Mercury and Pluto, and Earth as seen from the Moon. The scene may choose a nearby UTC time to favour daylight and, on the Moon, a visible illuminated portion of Earth. The sky uses that time throughout the visit. Altitudes refer to the geometric horizon. A ridge may still block the view.
+- Phobos and Deimos use a limited [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) series for targets 401 and 402 relative to Mars. The series spans 20 December 2026 through 21 January 2027 at 00:00 TDB, sampled every 18 minutes and 60 minutes respectively. The app uses four neighbouring positions for interpolation, accounts for the observer's position on Mars and hides the moons outside this interval or below the horizon. Their small apparent sizes can make them hard to see.
+- On [Europa](https://science.nasa.gov/jupiter/jupiter-moons/europa/europa-facts/) and [Enceladus](https://science.nasa.gov/saturn/moons/enceladus/), the direction and apparent size of the parent planet assume synchronous rotation, a circular equatorial orbit and no axial tilt relative to the orbit. The light direction and the features facing the observer are illustrative. Titan's haze obscures Saturn.
+- Background stars, textures, apparent brightness, atmospheric scattering and shadows are visual approximations. The scenes do not predict eclipses, local visibility or safe routes.
+
+See also [planetary imagery and credits](./PLANETS.md).
+
+## Instruments and training
+
+The four giant-planet descents use idealized dry adiabatic profiles with temperature proportional to pressure raised to 2/7. The reference temperatures at 1 bar are 165 K on Jupiter, 135 K on Saturn, 76 K on Uranus and 72 K on Neptune. These are rounded values. The profiles omit clouds, condensation, variable heat capacities and radiative layers. Wind changes and all failure thresholds are scripted. For comparison, the [Galileo probe](https://science.nasa.gov/mission/galileo/) transmitted real measurements during its descent into Jupiter.
+
+Titan’s track measures horizontal travel. The Europa depth scale starts at the hypothetical ice–ocean boundary. The airlocks, habitats, exterior work platforms, vehicles, oxygen production, radiation shielding, biological experiments and supply limits are fictional training scenarios. [MOXIE](https://science.nasa.gov/mission/mars-2020-perseverance/science-instruments/moxie/) demonstrated oxygen production from Martian atmospheric carbon dioxide.
+
+The stellar graphs show Planck radiance per unit wavelength at representative effective temperatures. The solar approach uses inverse-square flux relative to the start at 45 solar radii. The timing exercise uses the Schwarzschild solution for a stationary clock outside a nonrotating black hole. Sagittarius A* may rotate. The visual scale, approach rates and instrument colours are chosen for legibility.

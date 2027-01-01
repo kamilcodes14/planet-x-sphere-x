@@ -7,6 +7,9 @@ function change(a,b){if(typeof a==='string'?!s.includes(a):!a.test(s))throw Erro
 s=s.replace(/<script src="https:\/\/cdn.jsdelivr.net\/npm\/([^"]+)"><\/script>/g,(_,p)=>'<script src="./vendor/'+(p.includes('supabase')?'supabase.js':p.split('/').pop())+'"></script>');
 change('</head>', '<style>'+read('styles.css')+'</style><script src="./vendor/astronomy.browser.min.js"></script></head>');
 change('<nav class="side-list">','<input id="findBody" autocomplete="off" placeholder="Find a world or mission" aria-label="Search objects"><nav class="side-list">');
+change('Ares Lander &middot; walk, ship interior','Ares Colony &middot; lander, rover, labs');
+change('It&rsquo;s very dangerous, but you still wanna do it?','Orbital station &middot; probe, escape');
+change('Artemis lander &middot; dome &middot; rover','Artemis Base &middot; rover, lab, polar survey');
 change('SOLAR SYSTEM</span>','CATALOGUE</span>');
 change("Beyond the Known | Solar System with Pluto","Planet X · Observatory preview");
 change('<canvas id="space">',read('dock.html')+'<canvas id="space">');
@@ -46,7 +49,7 @@ for(const name of ['neb','spider']){
 change('if(running){whirlSp.material.rotation+=.00008;orionSp.material.rotation+=.00003;crabSp.material.rotation-=.00003;}','');
 change('(function nbLoop(){requestAnimationFrame(nbLoop);if(running)tm.rotation+=.00004;})();','');
 change('let lastTour=0;', read('ephemeris.js')+'\nconst samples='+JSON.stringify(samples)+';const catalogue='+catalogueJSON+';\n'+read('mission.js')+'\n'+read('science.js')+'\n'+read('orbits.js')+'\n'+read('sky.js')+'\n'+photoConfig+read('deep-sky.js')+'\n'+read('interface.js')+'\n'+read('photon.js')+'\nlet gravityTrip;(()=>{const replayTracks='+read('tracks.json')+';\n'+read('discovery.js')+'\n'+read('explore.js')+'\n'+read('gravity.js')+'\n})();'+'\nlet lastTour=0;');
-change('let lastTour=0;',read('universe/planets.js')+'\n'+read('observatory-planets.js')+'\n'+read('observatory-flight.js')+'\nlet lastTour=0;');
+change('let lastTour=0;',read('universe/planets.js')+'\n'+read('observatory-planets.js')+'\n'+read('observatory-flight.js')+'\n'+read('expeditions/bridge.js')+'\nlet lastTour=0;');
 change('sunU.t.value=elapsed*10;', 'sunU.t.value=elapsed*10;observatoryPlanets.update(elapsed/.24);');
 change('if(running){elapsed+=.004;', "if(flightRoom.open||ui('pxStudio')?.open){previousClock=performance.now();return}const delta=stepClock();if(running){elapsed+=delta*.24;");
 change("window.dispatchEvent(new CustomEvent('planetx:body-selected',{detail:{name:document.getElementById('name').textContent}}));","");
@@ -70,6 +73,7 @@ put('index.html',s);
 put('CATALOGUE.md',read('CATALOGUE.md'));
 require('./flight/build.cjs')();
 require('./universe/build.cjs')();
+require('./expeditions/build.cjs')();
 for(const [name,path] of Object.entries(require('./vendor.json'))){
  let bytes=fs.readFileSync(path);put('vendor/'+name,bytes)
 }

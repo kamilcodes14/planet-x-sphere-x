@@ -28,6 +28,10 @@ async function verify(){
  assert.match(linked('planetx','How far away is Planet X?').answer,/unconfirmed/);
  assert.match(linked('mars','What evidence supports ancient rivers?').answer,/Deltas/);
  assert.match(linked('earth','Why is the sky blue?').answer,/Rayleigh/);
+ context.window.pxTarget=key=>({key,d:context.values[key],name:context.values[key].n,summary:'test'});
+ const comparison=await context.window.pxFieldAsk('moon','How does the Moon’s gravity compare to Earth?','Training, polar site');
+ assert.match(comparison.answer,/16.5% of Earth/);
+ assert.ok(comparison.citations.some(c=>/gravitational parameters/.test(c.source_file)));
  context.window.pxJulian=()=>2461401.5;
  context.window.pxTarget=()=>({name:'Jupiter',d:{id:599}});
  context.AbortSignal=AbortSignal;
