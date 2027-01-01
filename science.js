@@ -1,9 +1,8 @@
 // Geometric J2000 ecliptic windows. Never extrapolate a table.
 const recent=new Map(),retryAt=new Map();
-function covers(s,jd){return s&&jd>=s.start&&jd<=s.start+(s.v.length-1)*s.step}
 function seriesAt(k,d,jd){
  const b=samples[d.id];
- if(b&&(!b.start||covers(b,jd)))return b;
+ if(covers(b,jd))return b;
  const s=recent.get(k);
  if(covers(s,jd))return s;
  if(k===selected&&(d.des||d.g==='Moon')&&!d.loading&&(!running||rate<=3600)&&Date.now()>(retryAt.get(k)||0)){
@@ -22,7 +21,7 @@ let selectedArc=null,arcTable=null,arcTime=0;
 function traceBody(jd){
  const k=selected,d=catalogue[k],s=d&&(d.g==='Moon'||d.des)&&localPos[k]&&pathsOn&&seriesAt(k,d,jd);
  if(!s||pinned[k]&&!snap){if(selectedArc)selectedArc.visible=false;return}
- const start=s.start??2461375.5,span=Math.min(d.p,(s.v.length-1)*s.step);
+ const start=s.start??bundledJPLStart,span=Math.min(d.p,(s.v.length-1)*s.step);
  if(!selectedArc||s!==arcTable||Math.abs(jd-arcTime)>span/48){
   if(selectedArc){scene.remove(selectedArc);selectedArc.geometry.dispose();selectedArc.material.dispose()}
   const a=Math.max(start,Math.min(jd-span/2,start+(s.v.length-1)*s.step-span)),pts=[];

@@ -1,11 +1,20 @@
+<div id="pxLens" hidden role="group" aria-label="Telescope view">
+ <button id="pxPrevImage" aria-label="Previous telescope image" title="Previous telescope image">‹</button>
+ <button id="pxOut" aria-label="Zoom out" title="Zoom out">−</button>
+ <button id="pxFit" aria-label="Fit object" title="Fit object">1×</button>
+ <button id="pxIn" aria-label="Zoom in" title="Zoom in">+</button>
+ <a id="pxFlight" href="./universe.html">Explore 3D</a>
+ <button id="pxNextImage" aria-label="Next telescope image" title="Next telescope image">›</button>
+</div>
 <div id="pxDock">
  <div id="pxBar">
- <button id="pxPlay" aria-label="Pause simulation">Ⅱ</button>
+ <button id="pxPlay" aria-label="Pause simulation"></button>
  <select id="pxSpeed" aria-label="Time speed"><option value="1">Real time</option><option value="3600">1 h/s</option><option value="86400">1 d/s</option><option value="604800">7 d/s</option><option value="2592000">30 d/s</option></select>
  <input type="datetime-local" id="pxDate" min="1900-01-01T00:00" max="2099-12-31T23:59" aria-label="UTC date and time"><button id="pxNow">Now</button>
- <button id="pxHome" aria-label="Reset view">Reset</button><button id="pxExplore">Explore</button><button id="pxMore">Data ▾</button>
+ <a id="pxSkyTour" href="./universe.html#earth">3D flight</a><button id="pxHome" aria-label="Reset view">Reset</button><button id="pxExplore">Explore</button><button id="pxMore">Data ▾</button>
  </div>
  <div id="pxHint"></div>
+ <a id="pxPhoto" hidden target="_blank" rel="noopener"></a>
  <section id="pxDetails" hidden>
  <div class="pxRow"><b id="pxTitle"></b><button id="pxClose" aria-label="Close data">×</button></div>
  <div id="pxNumbers"></div>
@@ -15,8 +24,11 @@
  <div class="pxRow"><label>Distance to <select id="pxCompare"></select></label><span id="pxDistance"></span></div>
  <div class="pxRow"><button id="pxLabels">Labels</button><button id="pxPaths">Orbits</button><button id="pxTour">Tour</button><a href="https://spacemind-frontend.vercel.app/" target="_blank" rel="noopener">Workspace ↗</a></div>
  <div class="pxRow"><button id="pxEvidence">Evidence</button><button id="pxGap">Research gaps</button><button id="pxExport">Export</button></div>
- <details><summary>Methods &amp; credits</summary><p>UTC clock · J2000 ecliptic · geometric vectors. JPL Horizons vectors use cubic Hermite interpolation. The planets, Pluto, seven moons and 56 small bodies cover 1 Dec 2026 to 1 Apr 2027. The other 31 moons cover 20 Dec 2026 to 21 Jan 2027. Spacecraft have separate windows. The snapshot uses 27 Dec 2026 00:00 TDB. We approximate TDB with TT and use TT − UTC = 69.184 s for this interval.</p>
+ <details><summary>Methods &amp; credits</summary><p>UTC clock · J2000 ecliptic · geometric vectors. JPL Horizons vectors use cubic Hermite interpolation. The planets, Pluto, seven moons and 56 small bodies cover 1 Dec 2026 to 1 Apr 2027. The other 31 moons cover 20 Dec 2026 to 21 Jan 2027. Spacecraft have separate windows. The snapshot uses 27 Dec 2026 00:00 TDB. We approximate TDB with TT, use the leap-second record since 1972 through 2026 and assume no change in 2027. Outside that range, the time offset is estimated. Earth rotation uses UTC as a proxy for UT1.</p>
  <p>Outside those dates we use Astronomy Engine where available or request new JPL data for the selected target. Missing states are hidden. Arc lengths depend on data coverage. Artwork and distances on screen are exaggerated. Gravity assumes a spherical body.</p>
- <p>Catalogue directions use a compressed distance scale. Exoplanets use NASA archive elements with estimated phases and orientations. Comparisons use the host system distance. Deep-sky coordinates from <a href="https://github.com/mattiaverga/OpenNGC" target="_blank">OpenNGC</a>, distances from NASA. Stars from <a href="https://github.com/astronexus/HYG-Database" target="_blank">HYG v4.1</a> adapted under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank">CC BY-SA 4.0</a>. Data also from JPL and NASA Exoplanet Archive.</p></details>
+ <p>Catalogue directions use a compressed distance scale. Exoplanets use NASA archive elements with estimated phases and orientations. Comparisons use the host system distance. Deep-sky coordinates from <a href="https://github.com/mattiaverga/OpenNGC" target="_blank">OpenNGC</a>, distances from NASA, VLBA parallax and published stellar models. Stars from <a href="https://github.com/astronexus/HYG-Database" target="_blank">HYG v4.1</a> adapted under <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank">CC BY-SA 4.0</a>. Data also from JPL and NASA Exoplanet Archive.</p>
+ <p><a href="./CATALOGUE.md" target="_blank" rel="noopener">Physical data</a> · <a href="./PLANETS.md" target="_blank" rel="noopener">Planet imagery</a> · <a href="./SKY.md" target="_blank" rel="noopener">Sky maps</a> · <a href="./GALAXIES.md" target="_blank" rel="noopener">Galaxy images</a></p></details>
  </section>
 </div>
+
+<dialog id="pxFlightRoom" aria-label="3D flight"></dialog>

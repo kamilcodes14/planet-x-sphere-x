@@ -1,6 +1,6 @@
 // Lightweight explorer uses the observatory's reference epoch, without initializing WebGL.
 const ui=id=>document.getElementById(id),day=86400000,auKm=149597870.7,sim=Date.UTC(2026,11,26,23,58,50,816);
-const positions={},details=ui('quickDetails'),names={planetx:'Planet X',blackhole:'Black Hole',pulsar:'Pulsar'};
+const positions={},details=ui('quickDetails'),names={planetx:'Planet X',pulsar:'Pulsar'};
 let selected='earth';
 function vector(k){
  if(k==='sun')return [0,0,0];

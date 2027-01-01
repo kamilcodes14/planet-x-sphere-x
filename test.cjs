@@ -1,4 +1,4 @@
-const assert=require('node:assert/strict'),A=require('astronomy-engine'),catalog=require('./catalog.json');
+const assert=require('node:assert/strict'),A=require('astronomy-engine'),catalog=require('./catalogue.cjs');
 const epoch=A.AstroTime.FromTerrestrialTime(2461401.5-2451545);
 for(const d of Object.values(catalog)){
  if(d.ref)assert(d.ref.length===6&&d.ref.every(Number.isFinite));
@@ -21,6 +21,8 @@ const fs=require('node:fs');
 const scene=fs.readdirSync('observatory-source').sort().map(f=>fs.readFileSync('observatory-source/'+f,'utf8')).join('');
 const first=[...scene.matchAll(/class="si" type="button" data-body="([^"]+)"/g)].map(m=>m[1]);
 const visible=Array.from(new Set([...first,...Object.keys(catalog)]));
-assert.equal(visible.length,192);
-assert.equal(catalog[visible.at(-1)].n,'Ross 128 b');
+assert.equal(visible.length,196);
+const added=Object.keys(require('./galaxies.json'));
+assert.equal(catalog[visible.at(-added.length-1)].n,'Ross 128 b'); // Preserve the original catalogue order.
+assert.deepEqual(visible.slice(-added.length),added);
 assert(!/id="(viewType|pxLab)"|true scale|orbit lab/i.test(fs.readFileSync('dock.html','utf8')));

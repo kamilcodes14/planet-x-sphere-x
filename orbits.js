@@ -22,6 +22,7 @@ function project(v,d){
  return v.clone().setLength(spread(r))
 }
 function planet(d,t){return ecliptic(A.HelioVector(d.n,t))}
+function orbitEpoch(utc){return A.AstroTime.FromTerrestrialTime(dynamicalJD(utc)-2451545)}
 function orbitPaths(){
  for(const l of tracks) {scene.remove(l);l.geometry.dispose();l.material.dispose()} tracks.length=0;
  const when=new Date(sim);
@@ -29,8 +30,8 @@ function orbitPaths(){
   if(!d.p||d.g!=='Solar')continue;
   const points=[];
   for(let j=0;j<=240;j++){
-   const date=new Date(+when+d.p*day*j/240);
-   let v=planet(d,date);
+   const date=orbitEpoch(+when+d.p*day*j/240);
+   const v=planet(d,date);
    points.push(project(v,d))
   }
   const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({transparent:true,opacity:k===selected?.67:.36,color:k===selected?0x88e5ff:0x5882a6,depthWrite:false}));
@@ -39,16 +40,32 @@ function orbitPaths(){
 }
 objects.planetx.userData.w=0;
 const backupScale={},upVector=new V(0,1,0);
+// The centre column of a longitude map (+X) is the prime meridian.
+// A simple pole alignment loses the zero point for the IAU W angle.
+function surfaceFrame(k,body,time,utc){
+ const earth=k==='earth',t=earth?utc:time;
+ const axis=A.RotationAxis(body,t),north=ecliptic(axis.north).normalize();
+ // W starts at the ascending node on the J2000 equator. Its signed rate
+ // already handles retrograde bodies. Earth uses the equinox of date and
+ // apparent Greenwich sidereal time, approximating UT1 with UTC.
+ const ref=earth
+  ?A.RotateVector(A.Rotation_EQD_EQJ(t),new A.Vector(1,0,0,t))
+  :new A.Vector(-axis.north.y,axis.north.x,0,t);
+ const start=ecliptic(ref).normalize(),west=new V().crossVectors(start,north).normalize();
+ const basis=new THREE.Matrix4().makeBasis(start,north,west);
+ return {basis,north,spin:((earth?15*A.SiderealTime(t):axis.spin)%360)*rad};
+}
 function updateSystem(){
- const time=A.MakeTime(new Date(sim)),jd=sim>=Date.UTC(2017,0)&&sim<Date.UTC(2028,0)?sim/day+2440587.5+69.184/86400:time.tt+2451545,gal=A.JupiterMoons(time);
+ const jd=dynamicalJD(sim),time=A.AstroTime.FromTerrestrialTime(jd-2451545);
+ const utc=A.MakeTime(new Date(sim)),gal=A.JupiterMoons(time);
  orbitLines.forEach(l=>l.visible=false);tracks.forEach(l=>l.visible=pathsOn);
  for(const [k,d] of entries){
   const o=objects[k];if(!o||d.sky)continue;
   let v;
   if(d.g==='Solar'||k==='moon'){
-   const axis=A.RotationAxis(d.n,time);axes[k]=ecliptic(axis.north).normalize();
-   if(o.userData.tilt){o.userData.tilt.quaternion.setFromUnitVectors(upVector,axes[k]);o.userData.mesh.rotation.y=axis.spin%360*rad}
-   if(k==='sun')o.userData.mesh.rotation.y=axis.spin%360*rad;
+   const frame=surfaceFrame(k,d.n,time,utc);axes[k]=frame.north;
+   (o.userData.tilt||o).quaternion.setFromRotationMatrix(frame.basis);
+   o.userData.mesh.rotation.y=frame.spin;
    v=k==='moon'?ecliptic(A.GeoMoon(time)):planet(d,time)
   }else if(d.g==='Mission'){v=null}
   else if(d.parent&&gal[k])v=ecliptic(gal[k]);

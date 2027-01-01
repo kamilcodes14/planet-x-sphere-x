@@ -3,7 +3,7 @@ const missionCache=new Map(),requests=new Map();
 let flightTrack=null,flightKey='',trackJD=0;
 function missionSeries(k,d,jd){
  const series=samples[d.id];
- if(jd>=series.start&&jd<=series.start+series.step*(series.v.length-1))return series;
+ if(covers(series,jd))return series;
  const start=Math.floor(jd-.5)+.5,key=k+':'+start;
  if(missionCache.has(key))return missionCache.get(key);
  if((selected===k||Math.abs(sim-Date.now())<day)&&(!running||rate<=3600)&&Date.now()>(requests.get(k)||0)){
@@ -13,7 +13,7 @@ function missionSeries(k,d,jd){
   fetch('/api/mission?body='+k+'&date='+date,{signal:AbortSignal.timeout(22000)})
    .then(r=>{if(!r.ok)throw Error();return r.json()})
    .then(s=>{
-    if(s.id!==d.id||s.start!==start||s.center!==(d.parent?399:10)||!s.v?.length)throw Error();
+    if(s.id!==d.id||s.start!==start||s.center!==(d.parent?399:10)||!covers(s,jd))throw Error();
     if(missionCache.size>=16)missionCache.delete(missionCache.keys().next().value);
     missionCache.set(key,s);requests.delete(k);
    }).catch(()=>requests.set(k,Date.now()+60000)).finally(()=>{d.loading=false;lastPaint=0})

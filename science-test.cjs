@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const catalog=require('./catalog.json'),tables=require('./tables.cjs'),sample=require('./ephemeris.js');
+const catalog=require('./catalogue.cjs'),tables=require('./tables.cjs'),sample=require('./ephemeris.js');
 const ctx=vm.createContext({rad:Math.PI/180});
 vm.runInContext(fs.readFileSync('sky.js','utf8').split('function skyRadius')[0],ctx);
 const count={};let worst=0;
@@ -7,6 +7,10 @@ for(const [key,d] of Object.entries(catalog)){
  if(d.sky){
   const [a,b,r]=d.sky;
   assert(a>=0&&a<360&&Math.abs(b)<=90&&r>0,key);
+  if(d.g==='Galaxy'){
+   assert(d.sky.every(Number.isFinite)&&d.ly>0&&Math.abs(r*3.26156/d.ly-1)<1e-4,key);
+   assert.equal(new URL(d.url).protocol,'https:',key);
+  }
   if(d.er){
    assert(d.host&&d.p>0&&d.au>0&&(d.ecc??0)>=0&&(d.ecc??0)<1);
    const xyz=ctx.exoState(d,2461401.5),later=ctx.exoState(d,2461401.5+d.p);
@@ -35,5 +39,23 @@ for(const [key,d] of Object.entries(catalog)){
  }
  count[d.g]=(count[d.g]||0)+1
 }
-assert.equal(Object.keys(tables).length,87);assert.equal(Object.keys(catalog).length,189);assert.equal(count.Exoplanet,40);
+assert.equal(Object.keys(tables).length,87);assert.equal(Object.keys(catalog).length,194);assert.equal(count.Exoplanet,40);
+assert.equal(count.Galaxy,6);
 console.log('Reference epoch max offset (km)',worst,count)
+
+// DE440 uses separate entries for each body and its system barycentre.
+for(const key of ['sun','mercury','venus','earth','moon','mars','jupiter','saturn','uranus','neptune','pluto']){
+ const {gm,r}=catalog[key];
+ assert(Number.isFinite(gm)&&gm>0&&r>0,key);
+}
+for(const [key,g] of [['earth',9.8203],['moon',1.624],['pluto',.6158]]){
+ const {gm,r}=catalog[key];
+ assert(Math.abs(1000*gm/r**2-g)<.001,key);
+}
+for(const [key,pc,lo,hi] of [['orion',414,7,7],['betelgeuse',168,15,27]]){
+ const d=catalog[key];
+ assert.equal(d.sky[2],pc);
+ assert.equal(d.ly,Math.round(pc*3.26156));
+ assert.deepEqual(d.distanceErrorPc,[lo,hi]);
+}
+console.log('Individual gravitational parameters and distance estimates passed');
