@@ -32,6 +32,19 @@ async function verify(){
  const comparison=await context.window.pxFieldAsk('moon','How does the Moon’s gravity compare to Earth?','Training, polar site');
  assert.match(comparison.answer,/16.5% of Earth/);
  assert.ok(comparison.citations.some(c=>/gravitational parameters/.test(c.source_file)));
+ assert.match(linked('moon','What evidence did LCROSS find for water ice on the Moon?').answer,/Cabeus/);
+ assert.match(linked('mars','How does MOXIE make oxygen?').answer,/electrolysis/);
+ assert.match(linked('jupiter','Can we land on Jupiter?').answer,/no solid surface/);
+ assert.equal(context.relevant({title:'Lunar rocks',url:'https://www.instagram.com/p/1'},context.window.pxTarget('moon')),false);
+ let query='';
+ context.client.functions.invoke=async(path,opts)=>{
+  query=opts.body.question;
+  return {data:{answer:'See the reference [1].',citations:[{title:'Moon formation',url:'https://science.nasa.gov/moon/formation/'}]}}
+ };
+ await context.window.pxFieldAsk('moon','How did the Moon form?','simulated oxygen 83%');
+ assert.doesNotMatch(query,/Observatory,|simulated oxygen/);
+ await context.window.pxFieldAsk('moon','Explain my instrument readings','simulated oxygen 83%');
+ assert.match(query,/simulated oxygen 83%/);
  context.window.pxJulian=()=>2461401.5;
  context.window.pxTarget=()=>({name:'Jupiter',d:{id:599}});
  context.AbortSignal=AbortSignal;

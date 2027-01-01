@@ -682,11 +682,13 @@ function assistant(){
  if(pending){input.disabled=submit.disabled=true;p('Checking research sources…')}
  for(const item of history){
   node('strong',item.q);node('p',item.answer,'answer');
-  for(const c of item.citations||[])link(c.source_file||c.title||'Source',c.url);
+  for(const [i,c] of (item.citations||[]).entries())link('['+(i+1)+'] '+(c.source_file||c.title||'Source'),c.url);
   if(item.move&&!mode)row('Locate '+spots[item.move].label,'',()=>approach(item.move),'pin');
   if(item.label)node('p',[item.label,...(item.warnings||[])].join(' '),'foot');
  }
  const suggestions=['What should I do next?',mode?'Read my instruments':'Check my suit',orb?'Explain this observation':'Analyze my sample'];
+ const question={moon:'What evidence did LCROSS find for lunar ice?',mars:'How does MOXIE make oxygen?',jupiter:'Can we land on Jupiter?',europa:'What evidence supports an ocean beneath Europa’s ice?'}[key];
+ if(question&&host)suggestions.splice(1,0,question);
  if(!pending)for(const q of suggestions)row(q,'',()=>ask(q),'sound');
  if(!host)link('Open in observatory for research','./#expedition-'+key);
  else node('p','Mission guidance runs locally. Research questions use the observatory’s online SpaceMind service. Verify generated answers against original sources.','foot');

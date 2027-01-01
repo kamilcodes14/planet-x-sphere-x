@@ -2,7 +2,7 @@
 const pendingJobs=[],history=new Map(),library=new Map();
 const clean=s=>String(s||'').normalize('NFKD').toLowerCase().replace(/[‐‑–−]/g,'-').replace(/[^a-z0-9]+/g,' ').trim();
 const word=(hay,needle)=>(' '+clean(hay)+' ').includes(' '+clean(needle)+' ');
-const aliases={moon:['the moon','lunar'],sun:['solar'],mars:['martian'],jupiter:['jovian'],saturn:['saturnian'],earth:['terrestrial earth'],jwst:['jwst','james webb'],iss:['international space station','iss'],halley:['halley'],blackhole:['sgr a','sagittarius a star'],planetx:['planet nine','planet 9'],whirlpool:['m51','messier 51'],orion:['m42','messier 42'],andromeda:['m31','messier 31']};
+const aliases={moon:['the moon','lunar','LCROSS'],sun:['solar'],mars:['martian'],jupiter:['jovian'],saturn:['saturnian'],earth:['terrestrial earth'],jwst:['jwst','james webb'],iss:['international space station','iss'],halley:['halley'],blackhole:['sgr a','sagittarius a star'],planetx:['planet nine','planet 9'],whirlpool:['m51','messier 51'],orion:['m42','messier 42'],andromeda:['m31','messier 31']};
 const names=items().flatMap(b=>[b.querySelector('.nm').textContent,...(aliases[b.dataset.body]||[])].map(n=>({b,n:clean(n)}))).sort((a,b)=>b.n.length-a.n.length);
 function identify(q){
  const matches=names.filter(x=>word(q,x.n));
@@ -22,6 +22,9 @@ const europaInduction=ref('Kivelson et al. · Galileo Magnetometer Measurements:
 const europaFacts=ref('NASA · Europa facts','https://science.nasa.gov/jupiter/jupiter-moons/europa/europa-facts/');
 const planetXSource=ref('NASA · Hypothetical Planet X','https://science.nasa.gov/solar-system/planet-x/');
 const gmSource=ref('JPL · DE440 gravitational parameters','https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/gm_de440.tpc');
+const lcross=ref('Colaprete et al. · Detection of Water in the LCROSS Ejecta Plume','https://doi.org/10.1126/science.1186986');
+const moxie=ref('Hoffman et al. · Mars Oxygen ISRU Experiment (MOXIE)','https://doi.org/10.1126/sciadv.abp8636');
+const galileoProbe=ref('Young et al. · Galileo Probe observations of Jupiter’s atmosphere','https://doi.org/10.1126/science.272.5263.837');
 const handpicked={
  exo39:[ref('Bonfils et al. · A temperate exo-Earth around a quiet M dwarf at 3.4 parsecs','https://arxiv.org/abs/1711.06177')],
  europa:[europaInduction,ref('Trumbo & Brown · The distribution of CO₂ on Europa indicates an internal source of carbon','https://doi.org/10.1126/science.adg4155')]
@@ -59,6 +62,7 @@ function unique(rows){
  return out
 }
 function relevant(c,t){
+ if(/^https?:\/\/(?:[a-z0-9-]+\.)*(?:instagram|facebook|reddit|pinterest|tiktok|twitter|x)\.com(?:[\/:?#]|$)/i.test(c.url||''))return false;
  const title=titleOf(c),terms=[t.name,...(aliases[t.key]||[])];
  if(t.d?.g==='Exoplanet')terms.push(t.name.replace(/ (\w)$/,'$1'));
  if(!terms.some(n=>word(title,n)))return false;
@@ -218,6 +222,24 @@ function localAnswer(job){
  }
  // Handle measured quantities from the selected snapshot before asking
  // a language model. Keep the evidence and its limits together.
+ if(!/latest|newest|recent|202\d|proposal|papers|journal|how much|how many/i.test(q)){
+  if(t.key==='moon'&&/(?:LCROSS|\bwater ice\b|polar ice|lunar ice|ice (?:at|on|near|in) (?:the )?(?:moon|poles?|craters?))/i.test(q)&&
+     /evidence|detect|find|found|discover|LCROSS|is there|know|presence|where|confirm/i.test(q)){
+   return {label:'Lunar ice · LCROSS',
+    answer:'In 2009, LCROSS observed material excavated by an impact in Cabeus crater near the lunar south pole. Spectra of the ejecta showed water vapour and ice [1]. In some permanently shaded craters, temperatures stay low enough for ice to persist [2]. A neutron detector maps hydrogen indirectly. On its own it cannot establish the form of the hydrogen or the amount of ice at the simulated base.',
+    citations:[lcross,ref('NASA · Moon water and ices','https://science.nasa.gov/moon/moon-water-and-ices/')]};
+  }
+  if(t.key==='mars'&&/\bMOXIE\b|(?:make|made|produc\w*|generat\w*|extract\w*) (?:breathable )?oxygen|oxygen (?:production|generator)/i.test(q)){
+   return {label:'Oxygen production · Perseverance',
+    answer:'The MOXIE experiment on Perseverance drew in the thin Martian atmosphere and used high-temperature solid oxide electrolysis to split carbon dioxide. The reaction is 2 CO₂ → 2 CO + O₂ [1]. The oxygen came from the atmosphere. A crew would need a much larger plant, power and safe storage.',
+    citations:[moxie]};
+  }
+  if(t.key==='jupiter'&&/Galileo|probe|solid surface|land on|landing on/i.test(q)&&/atmospher|probe|surface|land|pressure|descent/i.test(q)){
+   return {label:'Jupiter · Galileo probe',
+    answer:'Jupiter has no solid surface suitable for landing [1]. The Galileo probe entered its atmosphere on 7 December 1995 and radioed data as pressure and temperature rose. The initial mission report describes pressures of roughly 24 bar [2].' + (t.field?' The expedition’s 22 bar cutoff is a simulated equipment limit. It does not mark a surface.':''),
+    citations:[ref('NASA · Jupiter facts','https://science.nasa.gov/jupiter/facts/'),galileoProbe]};
+  }
+ }
  if(t.key==='mars'&&/water|lakebeds?|rivers?|oceans?|deltas?|valleys/i.test(q)&&
     /ancient|geolog|once|past|flowed|evidence|early mars|used to/i.test(q)&&
     !/recent|latest|202\d|today|how much|how long|where exactly/i.test(q))
@@ -287,10 +309,13 @@ async function answerJob(job){
  if(/(?:current|latest|live|today).*(?:solar activity|solar flare|space weather)|^(?:solar activity|space weather)\??$/i.test(q))return live('weather',t,q);
  const local=localAnswer(job);if(local)return local;
  const prior=history.get(t.key)||[];
- const context=t.field||action==='overview'||/\b(orbit|ephemeris|distance|position|measurements?|speed|velocity|radius|gravity|spin|simulation)\b/i.test(q);
+ const context=action==='overview'||/\b(orbit|ephemeris|distance|position|measurements?|speed|velocity|radius|gravity|spin|simulation)\b/i.test(q);
  const followUp=/^(?:it|its|why|and|then|how (?:about|does it|did it)|what about)\b/i.test(q)&&!identify(q);
+ // The research service routes text that mentions orbital quantities to a
+ // calculator. Keep unrelated numbers and field activities out of the query.
+ const fieldContext=t.field&&/\b(simulat\w*|mission log|my (?:experiment|instrument|measurements?|readings?|data|mission))\b/i.test(q);
  const prompt=(action==='overview'?'Give a concise scientific overview of '+t.name+' and explain the selected measurements.':q)+'\nTarget: '+t.name+'. Resolve pronouns to this object. Use sources directly about this target. Separate calculations and estimates from measurements. Never infer facts from simulated sizes or positions. If search coverage is limited, say what you could not verify without implying the evidence does not exist.'+
- (context?'\nObservatory, '+t.time+': '+t.summary:'')+(t.field?'\nSimulated field exercise. Measurements below are synthetic. '+t.fieldContext:'')+(followUp&&prior.length?'\nRecent questions and answers for this target: '+prior.join(' | '):'');
+ (context?'\nObservatory, '+t.time+': '+t.summary:'')+(fieldContext?'\nSimulated field exercise. Measurements below are synthetic. '+t.fieldContext:'')+(followUp&&prior.length?'\nRecent questions and answers for this target: '+prior.join(' | '):'');
  const data=await callService('research',{question:prompt.slice(0,3200),depth:'technical',use_web:null});
  const tool=data.citations?.find(c=>c.origin==='spacemind-tool-v1');
  if(tool){
@@ -303,7 +328,7 @@ async function answerJob(job){
  if(!r.citations.length||/unrelated excerpts|no (?:relevant|matching) (?:evidence|sources)|cannot answer|^Evidence from the retrieved papers|supplied evidence does not contain/i.test(r.answer)){
   if(action==='overview')return guide(t,'The research service found no matching evidence. These are catalogue data.');
   return {answer:'I could not verify an answer to this question about '+t.name+' from the retrieved papers. Try a narrower question or search for papers on this topic.',
-   citations:refs(t),label:'Reference links · insufficient evidence',retry:true};
+   citations:r.citations.length?r.citations:refs(t),label:'Reference links · insufficient evidence',retry:true};
  }
  return r
 }
@@ -382,5 +407,5 @@ window.pxFieldAsk=async function(key,question,summary){
  const request=action==='chat'&&distancePair(q);
  const pair=request&&request.other!==key?{other:window.pxTarget(request.other),value:window.pxSeparation(key,request.other)}:null;
  const r=await answerJob({q,action,pair,t:{...t,field:true,fieldContext:String(summary).slice(0,450)}});
- return {answer:r.answer,label:r.label,citations:unique(r.citations||[]).slice(0,5),warnings:r.warnings||[]};
+ return {answer:r.answer,label:r.label,citations:unique(r.citations||[]).slice(0,8),warnings:r.warnings||[]};
 };
