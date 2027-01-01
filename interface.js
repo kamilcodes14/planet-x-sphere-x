@@ -100,6 +100,7 @@ ui('pxTour').onclick=()=>{
  let j=0;const visit=()=>focus(['mars','jupiter','europa','saturn','neptune','pluto'][j++%6]);
  visit();tourTimer=setInterval(visit,12000);ui('pxTour').textContent='End tour'
 };
+window.pxJulian=dynamicalJD;
 const jplURL='https://ssd.jpl.nasa.gov/horizons/';
 function source(d){
  if(!d)return 'https://science.nasa.gov/universe/';
@@ -117,7 +118,7 @@ function model(k,d){
  if(pinned[k])return 'JPL Horizons · fixed epoch';
  if(!d)return k==='planetx'?'Hypothetical · unconfirmed':'Illustrative placement';
  if(d.er)return 'NASA archive · model orbit';
- if(d.sky)return d.ly?'NASA distance estimate · catalogue direction':'Stellar catalogue · distance estimate';
+ if(d.sky)return d.distanceMethod||(d.ly?'Estimated distance · catalogue direction':'Stellar catalogue · distance estimate');
  if(d.interpolated)return 'JPL Horizons · interpolated';
  if(d.g==='Mission')return d.loading?'Loading JPL Horizons…':'No trajectory for this time';
  if(!localPos[k]&&(d.des||d.g==='Moon'))return d.loading?'Loading JPL Horizons…':'No verified state · use Get JPL position';
@@ -128,24 +129,29 @@ function readings(k){
  if(!d)return lines[0]+'\n'+(info[k]?.[2]||'');
  if(v){
   lines.push((d.parent?catalogue[d.parent].n:'Sun')+' distance  '+(d.parent?fmt(v.length()*auKm,7)+' km':fmt(v.length(),8)+' AU'));
-  if(speeds[k])lines.push('Speed  '+fmt(speeds[k],6)+' km/s');
-  if(k!=='sun')lines.push('Solar flux  '+fmt(1361/positions[k].lengthSq())+' W/m²');
-  lines.push('J2000 XYZ · AU\n'+[v.x,-v.z,v.y].map(x=>x.toPrecision(6)).join('  '))
+  if(speeds[k])lines.push((d.parent?catalogue[d.parent].n:'Sun')+'-relative speed  '+fmt(speeds[k],6)+' km/s');
+  if(k!=='sun')lines.push('Solar irradiance estimate  '+fmt(1361/positions[k].lengthSq())+' W/m²');
+  lines.push((d.parent?catalogue[d.parent].n:'Sun')+'-relative ecliptic J2000 XYZ · AU\n'+[v.x,-v.z,v.y].map(x=>x.toPrecision(6)).join('  '))
  }
- if(d.r)lines.push('Radius  '+fmt(d.r,6)+' km');
- if(d.g==='Solar'||k==='moon'){
-  const gm=A.MassProduct(d.n)*auKm**3/86400**2;
-  lines.push('Gravity  '+fmt(1000*gm/d.r**2)+' m/s² · Escape '+fmt(Math.sqrt(2*gm/d.r))+' km/s')
+ if(d.r)lines.push((d.gm?'Mean radius  ':'Radius  ')+fmt(d.r,6)+' km'+(k==='eris'?' ± 6 km':''));
+ if(d.gm&&d.r){
+  const gm=d.gm;
+  lines.push('Gravity at mean radius  '+fmt(1000*gm/d.r**2)+' m/s² · Escape '+fmt(Math.sqrt(2*gm/d.r))+' km/s')
  }
- if(d.p)lines.push('Orbit  '+fmt(d.p,6)+' days');
+ if(d.p)lines.push('Orbital period  '+fmt(d.p,6)+' days');
  if(d.spin)lines.push('Spin  '+fmt(Math.abs(d.spin)*24,6)+' h'+(d.spin<0?' · retrograde':''));
  if(d.el)lines.push((d.des?'SBDB epoch JD '+d.el[6]:'Mean elements')+'\na  '+fmt(d.el[0],6)+' AU   e  '+fmt(d.el[1],5));
  if(d.sky){
   lines.push('Catalogue RA '+d.sky[0].toFixed(4)+'°   Dec '+d.sky[1].toFixed(4)+'°');
   lines.push(d.sky[2]?(d.er?'Host ':'')+'distance  '+fmt(d.sky[2]*3.26156)+' ly':'Distance unavailable · direction only');
+  if(d.distanceErrorPc){
+   const [lo,hi]=d.distanceErrorPc;
+   lines.push('Estimate  '+d.sky[2]+(lo===hi?' ± '+lo:' −'+lo+' / +'+hi)+' pc');
+  }
+  if(deepSky[k]||k==='andromeda')lines.push('3D depth and star locations are reconstructed.');
   if(d.er)lines.push(d.year+' · '+d.method,(d.method==='Radial Velocity'?'Catalogue radius (may be inferred)  ':'Catalogue radius  ')+d.er+' R⊕   a  '+d.au+' AU','Host · '+d.host+(d.host==='Kepler-16'?' (binary barycentre)':''),
     (d.eccBound?'Eccentricity e '+(d.eccBound.type==='upper'?'<':'>')+' '+d.eccBound.value+' (archive limit) · illustrative e = '+d.modelEcc:'e '+(d.ecc??'assumed 0'))+' · inclination '+(d.inc==null?'assumed 90°':d.inc+'°'),
-    d.eccBound?'Instantaneous separation unknown':'Model separation '+fmt(Math.hypot(...exoState(d,sim/day+2440587.5+69.184/86400)),5)+' AU',
+    d.eccBound?'Instantaneous separation unknown':'Model separation '+fmt(Math.hypot(...exoState(d,dynamicalJD(sim))),5)+' AU',
     d.eccBound?'Phase illustrative · orbit shape uncertain':'Phase · '+(d.peri!=null?'periastron estimate':d.transit!=null?'conjunction estimate':'illustrative'),
     'Node and relative display scale illustrative. No measured 3D position.');
   if(d.otherPc)lines.push('Published estimate · '+d.sky[2]+' pc'+(k==='hip102098'?' ± 66':' (photometric)'),'HYG alternative · '+fmt(d.otherPc)+' pc');
@@ -185,7 +191,7 @@ ui('pxSnapshot').onclick=()=>{
 };
 ui('pxCheck').onclick=async()=>{
  const k=selected,d=catalogue[k],seq=++requestNo;if(!d?.id)return;
- running=false;lastPaint=0;const jd=snap?2461401.5:(sim>=Date.UTC(2017,0)&&sim<Date.UTC(2028,0)?sim/day+2440587.5+69.184/86400:A.MakeTime(new Date(sim)).tt+2451545);
+ running=false;lastPaint=0;const jd=snap?2461401.5:dynamicalJD(sim);
  ui('pxResult').textContent='Checking JPL Horizons…';
  try{
   const r=await fetch('/api/vector?body='+encodeURIComponent(k)+'&jd='+jd.toFixed(8),{signal:AbortSignal.timeout(24000)}),x=await r.json();
@@ -210,7 +216,7 @@ function drawHUD(){
  }
  if(details.hidden)return;
  ui('pxTitle').textContent=info[selected]?.[1];ui('pxNumbers').textContent=readings(selected);
- ui('pxSource').href=source(d);ui('pxCheck').disabled=!d?.id||d.id===10;
+ ui('pxSource').href=selected==='planetx'?'https://science.nasa.gov/solar-system/planet-x/':source(d);ui('pxCheck').disabled=!d?.id||d.id===10;
  ui('pxDistance').textContent=window.pxSeparation(selected,ui('pxCompare').value);
 }
 window.pxSeparation=(selected,other)=>{

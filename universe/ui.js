@@ -19,22 +19,25 @@ function unit(d){
 }
 function descriptor(o){
  if(o.id==='planetx')return 'Illustrative model';
- if(o.diameter)return num(o.diameter)+' km across';
+ if(o.diameter)return num(o.diameter)+' km mean diameter';
  if(o.id==='solar')return 'Sun and eight planets';
  if(o.id==='milkyway')return 'Home of the Sun in the Orion Arm';
  if(o.id==='blackhole')return '4.297 million solar masses';
- return unit(o.ly)+' from Earth';
+ return '≈ '+(o.ly>=100?unit(Math.round(o.ly)):unit(o.ly))+' from Earth';
 }
+const stamp=atlas.utc?atlas.utc.slice(0,19).replace('T',' ')+' UTC':'27 Dec 2026 · 00:00 TDB';
+$('epoch').textContent='Solar System snapshot · '+stamp;
 const categories={planetx:'Hypothetical planet',sun:'G-type star',earth:'Terrestrial planet',moon:'Natural satellite',mercury:'Terrestrial planet',mars:'Terrestrial planet',venus:'Terrestrial planet',jupiter:'Gas giant',saturn:'Gas giant',neptune:'Ice giant',uranus:'Ice giant',solar:'Planetary system',milkyway:'Barred spiral',blackhole:'Supermassive black hole',sirius:'Sirius A',alpha:'Sun-like star',vega:'A-type star',betelgeuse:'Red supergiant'};
 const facts={
  planetx:'Planet X is a hypothesis. This invented world uses the original observatory artwork. Its size, orbit and location are illustrative.',
- earth:'Sunlight catches the cloud cover above the oceans. Orbit to the night side to find the lights of cities. The Moon is about 60 Earth radii away.',
+ earth:'Sunlight catches the cloud cover above the oceans. Orbit to the night side to find the lights of cities. The Moon’s average distance is about 60 Earth radii.',
  saturn:'Saturn’s rings are made largely of water ice. The dark Cassini Division separates the two main bright rings. Drag to see the ring plane edge-on.',
- solar:'The orbit lines follow the position and velocity of each planet in the reference snapshot. The Sun is about 30 astronomical units from Neptune.',
+ solar:'Orbit lines approximate two-body paths from the positions and velocities at the displayed time. The Sun is about 30 astronomical units from Neptune.',
  milkyway:'The Sun is in the Orion Arm, about 27,000 light-years from the Galactic Centre. Look for the Sun marker to fly back to our star. The exterior uses an artist’s reconstruction.',
  blackhole:'Sagittarius A* lies about 27,000 light-years away. The model traces light in a non-rotating spacetime and simulates the Doppler shift of hot orbiting gas. The bright disk is illustrative.',
  andromeda:'The nearby Andromeda Galaxy is about 2.5 million light-years away. This reconstruction uses a GALEX ultraviolet mosaic to trace sites of young, hot stars.',
  whirlpool:'A spiral arm stretches toward NGC 5195, Whirlpool’s smaller companion. Look across the disk to see the dust lane and the central bulge.',
+ sun:'This colourised surface illustrates activity on the Sun. It does not show present solar conditions.',
  orion:'Radiation from young stars in the Trapezium lights the Orion Nebula. Fly inside to explore the cavities and filaments of this stellar nursery.',
  crab:'The expanding remains of a supernova observed in 1054 surround a rapidly spinning pulsar.',
  redspider:'A hot dying star drives winds into two lobes of gas. Orbit to see the depth of the glowing shells.',
@@ -97,9 +100,15 @@ function refresh(){
   if(b.dataset.id===o.id)b.scrollIntoView({inline:'center',block:'nearest',behavior:motion.matches?'instant':'smooth'});
  }
  $('factName').textContent=o.name;
- $('factText').textContent=facts[o.id]||(o.type==='cloud'?'This reconstruction uses the light in a telescope image to estimate where to place stars and gas. Depth and viewing angle are illustrative.':o.type==='star'?'The position comes from the stellar catalogue. Radius, colour and surface texture are approximate.':'The globe uses a fixed solar snapshot. Surface lighting and rotation are illustrative.');
+ $('factText').textContent=facts[o.id]||(o.type==='cloud'?'This reconstruction uses the light in a telescope image to estimate where to place stars and gas. Depth and viewing angle are illustrative.':o.type==='star'?'The position comes from the stellar catalogue. Radius, colour and surface texture are approximate.':'The Sun lights this globe at the snapshot time. The map shows illustrative surface detail.');
  $('angles').hidden=o.type!=='cloud';
- $('sourceText').textContent=o.credit||'';
+ const notes=[];
+ if(o.type==='cloud')notes.push('3D reconstruction. Depth, field extent and individual star positions are approximate.');
+ if(o.id==='orion')notes.push('The cluster parallax gives 414 ± 7 parsecs, about 1,350 light-years.');
+ if(o.id==='betelgeuse')notes.push('This stellar model estimates 168 parsecs (−15 / +27). Other distance estimates differ.');
+ if((o.type==='world'&&!o.hypothetical)||o.type==='system')notes.push('Snapshot · '+stamp);
+ if(o.credit)notes.push(o.credit);
+ $('sourceText').textContent=notes.join(' ');
  $('sourceLink').href=o.source||(o.type==='world'?'./PLANETS.md':'./SKY.md');
  $('telescope').hidden=!['cloud','lens'].includes(o.type)||o.id==='milkyway'||o.id==='andromeda';
  $('telescope').href='./#'+o.id;$('telescope').textContent=o.type==='lens'?'Observatory ↗':'Telescope ↗';
@@ -267,7 +276,9 @@ function loop(t){
  const failed=cosmos.clouds.get(target)?.failed;
  $('status').hidden=!failed;
  if(failed)$('status').textContent='This observation did not load. Refresh or choose another destination.';
- $('distance').textContent='Distance  '+unit(target.range);
+ $('distance').textContent=target.hypothetical?'Hypothetical · scale unknown':
+  (target.type==='cloud'?'Model centre ≈ '+unit(Number(target.range.toPrecision(3))):
+   (target.type==='system'?'Camera to Sun  ':'Camera to centre  ')+unit(target.range));
  $('progress').style.width=(fly.travel?fly.travel.progress*100:0)+'%';
  updateLabels();
 }

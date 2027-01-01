@@ -32,7 +32,7 @@ change('Sun-Earth L2 (illustrative)','Sun-Earth L2 halo');
 change('at the Sun-Earth L2 point','in a halo orbit around the Sun-Earth L2 point');
 Object.assign(samples,require('./tables.cjs'));
 change('roughly 28 million','roughly 31 million');
-change('1,350 light-years','1,500 light-years');
+change('roughly 550 to 700 light-years away','about 550 light-years away in one stellar model');
 change('several thousand light-years','about 3,000 light-years');
 change('const ph=pt*.12;pg.position.set(PP.x+Math.cos(ph)*140,PP.y+Math.sin(ph)*60,PP.z+Math.sin(ph)*130);','pg.position.copy(PP);');
 // Keep the archived procedural artwork as a small offline fallback.
@@ -67,6 +67,7 @@ change("I’m connected to the SpaceMind research engine. Ask about planets, ast
 change("send(q);","send(q,false,'',holder._target);");
 s=require('./black-hole.cjs')(s);
 put('index.html',s);
+put('CATALOGUE.md',read('CATALOGUE.md'));
 require('./flight/build.cjs')();
 require('./universe/build.cjs')();
 for(const [name,path] of Object.entries(require('./vendor.json'))){
@@ -79,7 +80,7 @@ if(chatStart<0||chatEnd<0)throw Error('Missing chat shell');
 const chat=s.slice(chatStart,chatEnd).replace('<script src="./vendor/supabase.js">','<script defer src="./vendor/supabase.js">');
 const sourceHelper=read('interface.js').split('const jplURL=')[1].split('const fmt=')[0];
 put('explore.html',`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Planet X · Explore</title><style>${s.slice(s.indexOf('<style>')+7,s.indexOf('</style>'))}
+<title>Planet X · Explore</title><script src="./vendor/astronomy.browser.min.js"></script><style>${s.slice(s.indexOf('<style>')+7,s.indexOf('</style>'))}
 ${read('styles.css')}
 body{background:radial-gradient(ellipse at 50% 30%,#112339,#02050d 78%);display:grid;place-items:center}
 #quick{width:min(90vw,460px);line-height:1.7;font-size:15px;padding:26px;border:1px solid #ffffff26;border-radius:18px;background:#090e19}
@@ -90,6 +91,9 @@ body{background:radial-gradient(ellipse at 50% 30%,#112339,#02050d 78%);display:
 <strong id="name">Earth</strong><p id="quickDetails"></p><button id="pxExplore">Explore</button><a id="targetLink" target="_blank" rel="noopener">Source</a><a href="/">3D view</a></div>
 <div hidden id="quickTargets"><button id="pxMore"></button><button id="pxHome"></button></div>
 <script>(()=>{const catalogue=${catalogueJSON},replayTracks=${read('tracks.json')};
+const A=window.Astronomy;
+${read('ephemeris.js')}
+window.pxJulian=dynamicalJD;
 const jplURL=${sourceHelper}
 ${read('quick.js')}
 ${read('discovery.js')}

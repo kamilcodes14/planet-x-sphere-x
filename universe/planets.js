@@ -165,9 +165,8 @@ function createPlanets(invalidate){
   const root=new THREE.Group(),axis=new THREE.Group();
   if(!orbital)axis.rotation.set(tilt,0,roll,'ZXY');
   root.add(axis);
-  // The observatory supplies the polar axis, rotation angle and actual solar
-  // direction. The flight viewer uses its own steady portrait light.
-  const uniforms={time,gain,lightDir:{value:lightDir},offset:{value:offset},speed:{value:orbital?0:speed},polar:{value:polar}};
+  // A physical frame already supplies the body rotation and pole.
+  const uniforms={time,gain,lightDir:{value:lightDir},offset:{value:orbital?0:offset},speed:{value:orbital?0:speed},polar:{value:polar}};
   const defines={[key.toUpperCase()]:1};
   function mesh(geometry,fragmentShader,data,options={}){
    const material=new THREE.ShaderMaterial({vertexShader:vertex,fragmentShader,uniforms:{...uniforms,...data},defines,...options});

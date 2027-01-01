@@ -15,6 +15,16 @@ function createNavigator(THREE,atlas){
   if(o.id==='earth')dir.set(-.69,.21,1);
   if(o.id==='sun')d*=1.13;
   if(o.id==='saturn'){dir.set(-.22,.295,1);d=5.25*o.r/Math.min(1,state.aspect/1.36)}
+  // Approach from a sunlit phase. Looking around the globe then reveals
+  // the terminator while the Sun and the planet's pole stay fixed.
+  if(o.type==='world'&&!o.hypothetical&&o.id!=='sun'){
+   if(o.axis)vertical.applyQuaternion(o.axis);
+   dir.copy(o.pos).negate().normalize().applyAxisAngle(vertical,.65);
+   if(o.id==='saturn'){
+    const side=dir.dot(vertical)<0?-1:1;
+    dir.addScaledVector(vertical,side*.32-dir.dot(vertical)).normalize();
+   }
+  }
   if(o.type==='lens'){dir.set(.06,.27,1);d=o.r*Math.max(18,12/state.aspect)}
   if(o.type==='system'){
    dir.copy(atlas.orbital([0,-.53,1]));vertical.copy(atlas.orbital([0,1,.53])).normalize();

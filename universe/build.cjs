@@ -5,7 +5,7 @@ module.exports=()=>{
  const ids=['sun','mercury','venus','earth','moon','mars','jupiter','saturn','uranus','neptune','hip32349','hip71683','hip91262','betelgeuse','blackhole','andromeda'];
  const stars=Object.fromEntries([...ids,...Object.keys(require('../photo-data.cjs'))].map(id=>[id,catalog[id]]));
  const fields=require('../flight/build.cjs').destinations();
- const data='const atlas = createAtlas(THREE,'+JSON.stringify(stars)+','+JSON.stringify(fields)+');\n';
+ const data='const atlas = createAtlas(THREE,'+JSON.stringify(stars)+','+JSON.stringify(fields)+',JSON.parse(window.frameElement?.dataset.epoch||"null"));\n';
  const scene=read('observatory-source/part-01.txt');
  const noise=scene.slice(scene.indexOf('const H=(x,y,z)=>'),scene.indexOf('function tex('));
  const original=scene.match(/const pxFn=.*$/m)[0];

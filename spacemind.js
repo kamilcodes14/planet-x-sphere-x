@@ -2,17 +2,35 @@
 const pendingJobs=[],history=new Map(),library=new Map();
 const clean=s=>String(s||'').normalize('NFKD').toLowerCase().replace(/[‐‑–−]/g,'-').replace(/[^a-z0-9]+/g,' ').trim();
 const word=(hay,needle)=>(' '+clean(hay)+' ').includes(' '+clean(needle)+' ');
-const aliases={moon:['the moon','lunar'],sun:['solar'],mars:['martian'],jupiter:['jovian'],saturn:['saturnian'],earth:['terrestrial earth'],jwst:['jwst','james webb'],iss:['international space station','iss'],halley:['halley'],blackhole:['black hole']};
+const aliases={moon:['the moon','lunar'],sun:['solar'],mars:['martian'],jupiter:['jovian'],saturn:['saturnian'],earth:['terrestrial earth'],jwst:['jwst','james webb'],iss:['international space station','iss'],halley:['halley'],blackhole:['sgr a','sagittarius a star'],planetx:['planet nine','planet 9'],whirlpool:['m51','messier 51'],orion:['m42','messier 42'],andromeda:['m31','messier 31']};
 const names=items().flatMap(b=>[b.querySelector('.nm').textContent,...(aliases[b.dataset.body]||[])].map(n=>({b,n:clean(n)}))).sort((a,b)=>b.n.length-a.n.length);
-const identify=q=>names.find(x=>word(q,x.n));
-const titleOf=c=>String(c.source_file||c.title||'').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'");
+function identify(q){
+ const matches=names.filter(x=>word(q,x.n));
+ // If an instrument observed another named body, search that body first.
+ const target=matches.find(x=>!['jwst','hubble','spherex'].includes(x.b.dataset.body));
+ if(target&&['jwst','hubble','spherex'].includes(matches[0]?.b.dataset.body)&&
+    /\b(on|around|at|observe|observed|observations of|study|detect|detected)\b/i.test(q))return target;
+ return matches[0];
+}
+function scienceText(value){
+ return String(value||'').replace(/\$_\{?2\}?\$/g,'₂').replace(/\$\^\{(12|13)\}\$/g,(_,n)=>n==='12'?'¹²':'¹³')
+  .replace(/\$\s*(?:\\nu|u)_3\$/g,'ν₃');
+}
+const titleOf=c=>scienceText(c.title||c.source_file).replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'");
 const ref=(source_file,url)=>({source_file,url});
+const europaInduction=ref('Kivelson et al. · Galileo Magnetometer Measurements: A Stronger Case for a Subsurface Ocean at Europa','https://doi.org/10.1126/science.289.5483.1340');
+const europaFacts=ref('NASA · Europa facts','https://science.nasa.gov/jupiter/jupiter-moons/europa/europa-facts/');
+const planetXSource=ref('NASA · Hypothetical Planet X','https://science.nasa.gov/solar-system/planet-x/');
+const gmSource=ref('JPL · DE440 gravitational parameters','https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/gm_de440.tpc');
 const handpicked={
  exo39:[ref('Bonfils et al. · A temperate exo-Earth around a quiet M dwarf at 3.4 parsecs','https://arxiv.org/abs/1711.06177')],
- europa:[ref('Trumbo & Brown · The distribution of CO₂ on Europa indicates an internal source of carbon','https://doi.org/10.1126/science.adg4155')]
+ europa:[europaInduction,ref('Trumbo & Brown · The distribution of CO₂ on Europa indicates an internal source of carbon','https://doi.org/10.1126/science.adg4155')]
 };
 function reference(t){
  const d=t.d;
+ if(t.key==='planetx')return planetXSource;
+ if(t.key==='blackhole')return ref('GRAVITY Collaboration · Galactic Centre orbit fit',d.url);
+ if(d?.distanceMethod)return ref(d.distanceMethod+' · '+t.name,d.url);
  if(d?.g==='Exoplanet')return ref('NASA Exoplanet Archive · '+t.name,t.source);
  if(d?.g==='Solar')return ref('JPL · Planetary physical parameters','https://ssd.jpl.nasa.gov/planets/phys_par.html');
  if(d?.g==='Mission')return ref('NASA JPL Horizons · '+t.name,t.source);
@@ -25,8 +43,10 @@ function refs(t){
  const a=[reference(t),...(handpicked[t.key]||[])];
  if(t.d?.parent&&t.d.g!=='Mission')a.push(ref('JPL · Satellite physical parameters','https://ssd.jpl.nasa.gov/sats/phys_par/'));
  if(t.d?.g==='Solar'||t.d?.parent)a.push(ref('JPL Horizons · geometric positions','https://ssd.jpl.nasa.gov/horizons/'));
+ if(t.key==='spherex')a.push(ref('NASA · SPHEREx','https://science.nasa.gov/mission/spherex/'));
  if(t.key==='mars')a.push(ref('NASA · Mars facts','https://science.nasa.gov/mars/facts/'));
- if(t.key==='europa')a.push(ref('NASA · Europa facts','https://science.nasa.gov/jupiter/moons/europa/facts/'));
+ if(t.key==='europa')a.push(europaFacts);
+ if(t.d?.gm)a.push(gmSource);
  return a
 }
 function unique(rows){
@@ -61,8 +81,8 @@ async function callService(path,body){
  if(!data||data.error)throw Error('No usable response from '+path);
  return data
 }
-async function fetchJSON(path){
- const r=await fetch(path,{signal:AbortSignal.timeout(11000)});
+async function fetchJSON(path,timeout=11000){
+ const r=await fetch(path,{signal:AbortSignal.timeout(timeout)});
  if(!r.ok)throw Error('Source unavailable');return r.json()
 }
 async function literature(t,query,arxiv=false){
@@ -85,7 +105,7 @@ async function literature(t,query,arxiv=false){
  return result
 }
 function guide(t,reason=''){
- const detail=t.summary.split('\n').filter(s=>!s.startsWith('J2000')&&!/^[-0-9]/.test(s)).join('\n');
+ const detail=t.summary.split('\n').filter(s=>!s.includes('J2000 XYZ')&&!/^[-0-9]/.test(s)).join('\n');
  return {answer:t.name+' · '+t.time+'\n'+detail,citations:refs(t),warnings:reason?[reason]:[],label:'Observatory data · '+t.method,retry:!!reason}
 }
 function questionFor(t){
@@ -120,13 +140,17 @@ async function live(kind,t,q){
  const now=new Date(),iso=now.toISOString(),params={};
  if(kind==='asteroids'){params.start_date=iso.slice(0,10);params.end_date=new Date(+now+6*86400000).toISOString().slice(0,10)}
  if(kind==='horizons'){
-  if(!t.d?.id||t.key==='sun')return {answer:'Choose a Solar System target other than the Sun. The observer is the Sun.',label:'Select a target'};
-  if(t.d.des){
-   const jd=now.getTime()/86400000+2440587.5+69.184/86400;
-   const x=await fetchJSON('/api/vector?body='+encodeURIComponent(t.key)+'&jd='+jd.toFixed(9));
-   return {label:'Science data · horizons',answer:t.name+' · Sun-relative ecliptic J2000 · '+iso+'\nXYZ (km) '+x.v.slice(0,3).map(n=>(n*149597870.7).toFixed(1)).join(', '),citations:[ref('JPL Horizons','https://ssd.jpl.nasa.gov/horizons/')]}
-  }
-  Object.assign(params,{target:String(t.d.id),observer:'10',epoch:iso.slice(0,19)+'Z'})
+  if(!t.d?.id||t.key==='sun')return {answer:'Choose a planet, moon, small body or spacecraft to retrieve its position.',label:'Select a target'};
+  const jd=window.pxJulian(+now);
+  const x=await fetchJSON('/api/vector?body='+encodeURIComponent(t.key)+'&jd='+jd.toFixed(9),23000);
+  const center=window.pxTarget(t.d.parent||'sun');
+  if(x.center!==center.d.id||!Array.isArray(x.v)||x.v.length!==6||!x.v.every(Number.isFinite)||!Number.isFinite(x.jd)||Math.abs(x.jd-jd)>1e-8)throw Error('Mismatched Horizons state');
+  const show=(values,scale,digits)=>values.map(v=>(v*scale).toFixed(digits)).join(', ');
+  return {label:'Science data · horizons',answer:[t.name+' · '+iso,
+   center.name+'-relative · geometric ecliptic J2000',
+   'XYZ (km) '+show(x.v.slice(0,3),149597870.7,1),
+   'Velocity (km/s) '+show(x.v.slice(3),149597870.7/86400,5),
+   'Horizons states can include predictions.'].join('\n'),citations:[ref('JPL Horizons','https://ssd.jpl.nasa.gov/horizons/')]}
  }
  if(kind==='mast'){
   const sky=t.d?.sky;
@@ -160,9 +184,7 @@ async function live(kind,t,q){
   if(kind==='mast'&&data.links)for(const [name,url] of data.links)citations.push(ref(name,url));
   if(kind==='mast')lines.push(t.name+' · 0.05° cone around '+params.ra+'°, '+params.dec+'°');
   if(kind==='asteroids')lines.push('Near-Earth approaches over seven UTC dates. Hazard classification is not an impact prediction.');
-  if(kind==='horizons')lines.push(t.name+' · heliocentric ICRF · '+params.epoch);
   for(const r of (data.rows||[]).slice(0,8)){
-   if(kind==='horizons')lines.push('XYZ (km) '+[r.x_km,r.y_km,r.z_km].join(', ')+'\nVelocity (km/s) '+[r.vx_km_s,r.vy_km_s,r.vz_km_s].join(', '));
    if(kind==='asteroids')lines.push(r.name+' · '+r.close_approach_utc+' · '+r.miss_distance_km+' km · '+r.relative_velocity_km_s+' km/s · '+r.estimated_diameter_min_m+'–'+r.estimated_diameter_max_m+' m');
    if(kind==='launches')lines.push([r.name,r.provider,r.location,r.net&&'NET '+r.net,r.status].filter(Boolean).join(' · '));
    if(kind==='exoplanets')lines.push(r.pl_name+' · '+r.discoverymethod+' · '+r.disc_year+' · '+r.pl_orbper+' days');
@@ -176,7 +198,7 @@ function period(t){
  const d=t.d;
  if(!d?.p)return {answer:'No verified orbital period is stored for '+t.name+'.',label:'Catalogue'};
  const parent=d.parent?window.pxTarget(d.parent).name:d.host==='Kepler-16'?'both stars of the Kepler-16 binary':d.g==='Exoplanet'?'its host star':'the Sun';
- return {answer:t.name+' orbits '+parent+' in about '+Number(d.p.toPrecision(7))+' Earth days.',citations:[reference(t)],label:'Catalogue · orbital period'}
+ return {answer:t.name+' orbits '+parent+' in about '+Number(d.p.toPrecision(7))+' Earth days.',citations:d.parent&&d.g!=='Mission'?[ref('JPL · Satellite orbital parameters','https://ssd.jpl.nasa.gov/sats/elem/'),reference(t)]:[reference(t)],label:'Catalogue · orbital period'}
 }
 function distancePair(q){
  if(!/\b(distance|far|separation)\b/i.test(q)||/\b(why|compare|closest|maximum|minimum|average|mean|light time)\b/i.test(q))return;
@@ -187,10 +209,39 @@ function distancePair(q){
 }
 function localAnswer(job){
  const {t,q}=job;
+ if(t.key==='planetx'&&!/discovery history|history of|search for/i.test(q))
+  return {label:'Hypothesis · NASA',answer:'Planet X is unconfirmed. The globe and its location are illustrative. There is no measured orbit, mass, radius or distance for this proposed planet.',citations:[planetXSource]};
  if(job.pair){
   const {other,value}=job.pair;
+  if(other.key==='planetx')return {label:'Hypothesis · NASA',answer:'Planet X is unconfirmed. Its distance from '+t.name+' is unknown.',citations:[planetXSource]};
   return {answer:t.name+' to '+other.name+' · '+t.time+'\n'+value+'\n'+t.method+' / '+other.method,label:'Observatory · geometric separation',citations:unique([...refs(t),...refs(other)])}
  }
+ // Handle measured quantities from the selected snapshot before asking
+ // a language model. Keep the evidence and its limits together.
+ if(t.key==='mars'&&/water|lakebeds?|rivers?|oceans?|deltas?|valleys/i.test(q)&&
+    /ancient|geolog|once|past|flowed|evidence|early mars|used to/i.test(q)&&
+    !/recent|latest|202\d|today|how much|how long|where exactly/i.test(q))
+  return {label:'Evidence · Martian geology',
+   answer:'Ancient valley networks on Mars have branching channels carved by flowing water. Deltas preserve sediment deposited as rivers entered standing water, and some rocks contain minerals that formed in water [1]. Together they point to past rivers and lakes. These observations alone cannot establish whether Mars hosted life.',
+   citations:[ref('NASA · Mars facts, surface and water','https://science.nasa.gov/mars/facts/')]};
+ if(t.key==='earth'&&/\bsky\b/i.test(q)&&/\bblue\b/i.test(q)&&!/ocean|cloud|other planet|mars|venus/i.test(q))
+  return {label:'Atmospheric physics · NASA',answer:'Air molecules scatter short wavelengths of sunlight much more strongly than long wavelengths. This Rayleigh scattering sends blue light into your line of sight from across the sky. When the Sun is low, the longer path through the air removes more blue light from the direct beam, leaving warmer colours [1].',
+   citations:[ref('NASA Space Place · Why Is the Sky Blue?','https://spaceplace.nasa.gov/blue-sky/en/')]};
+ if(/^(what (is|are)|explain|define) (a )?black holes?\??$/i.test(q))
+  return {label:'NASA · black holes',answer:'A black hole is a region of spacetime bounded by an event horizon. Once inside, even light cannot escape. Glowing matter outside the horizon can still emit light that reaches us [1].',
+   citations:[ref('NASA · Black holes','https://science.nasa.gov/universe/black-holes/')]};
+ if(t.key==='europa'&&/\b(ocean|oceans|water|induction|magnetometer|magnetic field)\b/i.test(q)&&
+    /evidence|observations?|how do|why|is there|does .*have|support|galileo|know|infer/i.test(q)&&
+    !/recent|newest|latest|202\d|plumes?|clipper|how (?:deep|much)/i.test(q))
+  return {label:'Evidence · Galileo magnetometer',
+   answer:'Galileo measured a changing magnetic field around Europa as Jupiter’s field varied. The pattern is consistent with currents induced in a global conducting layer [1]. A salty liquid ocean beneath the ice is the leading explanation [2]. This is indirect evidence. It does not establish the presence of life.',
+   citations:[europaInduction,europaFacts]};
+ if(t.d?.gm&&t.d.r&&/\b(gravity|escape velocity|escape speed|surface acceleration)\b/i.test(q)&&!/why|compare|orbit|altitude|above|changes?|difference|versus/i.test(q)){
+  const {gm,r}=t.d;
+  return {label:'Calculated · spherical approximation',answer:t.name+' at its mean radius of '+r.toLocaleString('en-US')+' km has gravitational acceleration '+(1000*gm/r**2).toPrecision(4)+' m/s² and escape speed '+Math.sqrt(2*gm/r).toPrecision(4)+' km/s. These use GM/r² and √(2GM/r), ignoring rotation, atmosphere and terrain.',citations:refs(t)};
+ }
+ if(t.key==='blackhole'&&/mass|radius|how far|distance|size/i.test(q)&&!/why|compare|how (?:was|is it measured)/i.test(q))return guide(t);
+ if(t.d?.sky&&/how far|distance (?:to|of)/i.test(q)&&!/maximum|minimum|why|compare|travel/i.test(q))return guide(t);
  if(t.d?.er&&(job.action==='overview'||/eccentricity|orbit shape|how many stars/i.test(q))){
   const record=guide(t);
   const note=t.key==='exo39'?'HARPS detected Ross 128 b through the radial velocity of its star. These data constrain minimum mass. They do not establish surface conditions.\n':t.d.host==='Kepler-16'?'The host marker represents the centre of mass of the two stars.\n':'';
@@ -210,12 +261,13 @@ function trimAnswer(data,t){
   if(!used.has(key)){if(out.length>=8)return '';used.set(key,out.push(c))}
   return '['+used.get(key)+']'
  };
- const answer=String(data.answer||'').replace(/\(sources?\s*([\d,\s&]+)\)|\[([0-9]+(?:\s*,\s*[0-9]+)+)\]/gi,(_,a,b)=>(a||b).match(/\d+/g)?.map(n=>'【'+n+'】').join('')||'').replace(/【(\d+)[^】]*】|\[(\d+)\]/g,(_,a,b)=>mapIndex(a||b)).replace(/\*\*/g,'').replace(/ +([.,;])/g,'$1').trim();
+ const answer=scienceText(data.answer).replace(/\(sources?\s*([\d,\s&]+)\)|\[([0-9]+(?:\s*,\s*[0-9]+)+)\]/gi,(_,a,b)=>(a||b).match(/\d+/g)?.map(n=>'【'+n+'】').join('')||'').replace(/【(\d+)[^】]*】|\[(\d+)\]/g,(_,a,b)=>mapIndex(a||b)).replace(/(\[\d+\])(?:\1)+/g,'$1').replace(/\*\*/g,'').replace(/ +([.,;])/g,'$1').trim();
  const links=unique([...out,...citations.filter(c=>relevant(c,t))]);
  const warnings=[...(data.warnings||[])];
  if(links.length<citations.length)warnings.unshift('Only distinct target-matched links are shown. Verify claims against the sources.');
  if(!links.length)warnings.unshift('No matching citations were verified for this generated explanation.');
- return {answer,citations:links,warnings,follow_up_questions:data.follow_up_questions,label:'SpaceMind · guest research'}
+ else warnings.unshift('AI synthesis. Links were filtered by title. Check the original sources for evidence.');
+ return {answer,citations:links.slice(0,8),warnings,follow_up_questions:data.follow_up_questions,label:'SpaceMind · guest research'}
 }
 async function answerJob(job){
  const {t,q,action}=job;
@@ -224,8 +276,10 @@ async function answerJob(job){
  if(/(?:current|latest|live|today).*(?:solar activity|solar flare|space weather)|^(?:solar activity|space weather)\??$/i.test(q))return live('weather',t,q);
  const local=localAnswer(job);if(local)return local;
  const prior=history.get(t.key)||[];
- const prompt=(action==='overview'?'Give a concise scientific overview of '+t.name+' and explain the selected measurements.':q)+'\nTarget: '+t.name+'. Resolve pronouns to this object. Use sources directly about this target. Separate calculated model values from measurements.'+
- '\nObservatory, '+t.time+': '+t.summary+(prior.length?'\nRecent questions and answers for this target: '+prior.join(' | '):'');
+ const context=action==='overview'||/\b(orbit|ephemeris|distance|position|measurements?|speed|velocity|radius|gravity|spin|simulation)\b/i.test(q);
+ const followUp=/^(?:it|its|why|and|then|how (?:about|does it|did it)|what about)\b/i.test(q)&&!identify(q);
+ const prompt=(action==='overview'?'Give a concise scientific overview of '+t.name+' and explain the selected measurements.':q)+'\nTarget: '+t.name+'. Resolve pronouns to this object. Use sources directly about this target. Separate calculations and estimates from measurements. Never infer facts from simulated sizes or positions. If search coverage is limited, say what you could not verify without implying the evidence does not exist.'+
+ (context?'\nObservatory, '+t.time+': '+t.summary:'')+(followUp&&prior.length?'\nRecent questions and answers for this target: '+prior.join(' | '):'');
  const data=await callService('research',{question:prompt.slice(0,3200),depth:'technical',use_web:null});
  const tool=data.citations?.find(c=>c.origin==='spacemind-tool-v1');
  if(tool){
@@ -235,8 +289,11 @@ async function answerJob(job){
  }
  const r=trimAnswer(data,t);
  if(!r.answer||/provider is unavailable|rate limited|^insufficient_search/i.test(r.answer))throw Error('Research provider unavailable');
- if(!r.citations.length||/unrelated excerpts|no (?:relevant|matching) (?:evidence|sources)/i.test(r.answer))
-  return guide(t,'No verified research answer for this question. Showing the catalogue record only.');
+ if(!r.citations.length||/unrelated excerpts|no (?:relevant|matching) (?:evidence|sources)|cannot answer|^Evidence from the retrieved papers|supplied evidence does not contain/i.test(r.answer)){
+  if(action==='overview')return guide(t,'The research service found no matching evidence. These are catalogue data.');
+  return {answer:'I could not verify an answer to this question about '+t.name+' from the retrieved papers. Try a narrower question or search for papers on this topic.',
+   citations:refs(t),label:'Reference links · insufficient evidence',retry:true};
+ }
  return r
 }
 function queueJob(job){
@@ -258,7 +315,8 @@ async function runJobs(){
      const links=[['NOAA SWPC','https://www.swpc.noaa.gov/'],['NASA close approaches','https://cneos.jpl.nasa.gov/ca/'],['JPL Horizons','https://ssd.jpl.nasa.gov/horizons/'],['MAST Portal','https://mast.stsci.edu/portal/Mashup/Clients/Mast/Portal.html'],['NASA Exoplanet Archive','https://exoplanetarchive.ipac.caltech.edu/'],['Launch Library','https://thespacedevs.com/']];
      const info=links[Number(job.action.slice(5))||0];r={label:'Feed unavailable',answer:note,citations:[ref(...info)],retry:true}
     }
-    else r=guide(t,note+' Showing the observatory record instead of a live answer.')
+    else if(job.action==='overview')r=guide(t,note+' Showing the observatory record instead of a live answer.');
+    else r={label:'Research unavailable',answer:note,citations:refs(t),retry:true}
    }
    if(!r.retry){
     const past=history.get(t.key)||[];history.set(t.key,[...past,q.slice(0,100)+' → '+r.answer.slice(0,210)].slice(-2))

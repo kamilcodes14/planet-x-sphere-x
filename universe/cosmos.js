@@ -164,7 +164,15 @@ function createCosmos(canvas,atlas,fly,invalidate){
  }
  function prepare(o){
   if(o.type==='world'){
-   if(!o.mesh){o.mesh=planets.make(o.id);worlds.add(o.mesh)}
+   if(!o.mesh){
+    o.light=new V(-.84,.39,.50);
+    o.mesh=planets.make(o.id,{orbital:!!o.axis,lightDir:o.light});
+    if(o.axis){
+     o.mesh.quaternion.copy(o.axis);
+     o.mesh.getObjectByName('surface').rotation.y=o.spin;
+    }
+    worlds.add(o.mesh);
+   }
    return;
   }
   if(o.type!=='cloud'||clouds.has(o))return;
@@ -208,7 +216,8 @@ function createCosmos(canvas,atlas,fly,invalidate){
  const orbits=new T.Scene();
  for(const id of ['mercury','venus','earth','mars','jupiter','saturn','uranus','neptune']){
   const o=objects[id],p=o.pos.clone(),vel=atlas.orbital(o.ref.slice(3)),normal=p.clone().cross(vel).normalize();
-  const mu=.0002959122082855911*AU**3;
+  // Relative two-body elements include the orbiting planet's mass.
+  const mu=(objects.sun.gm+o.gm)*86400**2*atlas.km**3;
   const ev=vel.clone().cross(p.clone().cross(vel)).divideScalar(mu).sub(p.clone().normalize());
   const focus=ev.clone().normalize(),e=ev.length(),l=p.clone().cross(vel).lengthSq()/mu;
   const points=[];
@@ -315,7 +324,12 @@ function createCosmos(canvas,atlas,fly,invalidate){
      o.mesh.visible=show;
      // Normalising each sphere by the same factor as its centre preserves its
      // angular size, even when its true radius is below float precision.
-     if(show){o.mesh.position.copy(rel).setLength(4);o.mesh.scale.setScalar(4/ratio)}
+     if(show){
+      o.mesh.position.copy(rel).setLength(4);
+      o.mesh.scale.setScalar(4/ratio);
+      if(o.light&&o.id!=='sun'&&!o.hypothetical)
+       o.light.copy(o.pos).negate().transformDirection(camera.matrixWorldInverse);
+     }
     }
     if(o.type==='star'||o.id==='sun')brightness=Math.max(brightness,1-smooth(ratio,4,55));
    }
@@ -368,7 +382,7 @@ function createCosmos(canvas,atlas,fly,invalidate){
    }
   }
   renderer.render(glows,camera);
-  planets.update(t/1000,exposure);
+  planets.update(atlas.utc?0:t/1000,exposure);
   renderer.render(worlds,camera);
   if(drawHole){
    if(!lens)lens=createLens();

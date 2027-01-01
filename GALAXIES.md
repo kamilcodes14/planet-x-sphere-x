@@ -11,4 +11,15 @@ The observatory uses the full field of each published image. We resized the imag
 
 For the Pinwheel mosaic, Davide De Martin (ESA/Hubble) processed the image. The Hubble investigators were K.D. Kuntz (GSFC), F. Bresolin (University of Hawaii), J. Trauger (JPL), J. Mould (NOAO) and Y.-H. Chu (University of Illinois, Urbana). The mosaic includes images from Canada-France-Hawaii Telescope/J.-C. Cuillandre/Coelum and George Jacoby, Bruce Bohannan, Mark Hanna/NOAO/AURA/NSF.
 
-The catalogue uses right ascension and declination from [OpenNGC](https://github.com/mattiaverga/OpenNGC) for NGC 5457, 598, 1300 and 4594. Approximate distances follow the NASA pages linked in the first column. Each entry stores right ascension and declination in degrees, followed by distance in parsecs, using 3.26156 light-years per parsec.
+## Distances and uncertainties
+
+The catalogue uses J2000 directions from [OpenNGC](https://github.com/mattiaverga/OpenNGC/blob/master/database_files/NGC.csv). Each entry stores right ascension and declination in degrees, followed by distance in parsecs. One parsec is about 3.26156 light-years. The extra digits in converted values preserve the original estimates during calculations.
+
+The four galaxy images above use the distances given by the linked NASA pages. The same convention applies to [Andromeda](https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-31/), [Whirlpool](https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-51/), the [Crab Nebula](https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-1/), the [Trifid Nebula](https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-20/) and the [Red Spider Nebula](https://science.nasa.gov/missions/hubble/hubble-spins-a-web-into-a-giant-red-spider-nebula/). Distances can vary by source and method. For example, the preview adopts NASA's rounded Hubble estimate of 31 million light-years for Whirlpool. [ESA/Webb](https://esawebb.org/images/potm2308a/) gives about 27 million.
+
+| Target | Adopted distance | Basis |
+| --- | --- | --- |
+| Orion Nebula | 414 ± 7 pc, about 1,350 ± 23 light-years | [Menten et al. (2007)](https://arxiv.org/abs/0709.0485) measured stellar parallaxes in the Orion Nebula Cluster with the Very Long Baseline Array. The cluster provides a reference distance for the extended gas cloud. |
+| Betelgeuse | 168 pc, −15/+27 pc, about 548 light-years | [Joyce et al. (2020)](https://arxiv.org/abs/2006.09837) estimate this distance and a radius of 764 solar radii (−62/+116) from a stellar model. Other measurements give different distances. |
+
+These uncertainties describe the individual studies. The apparent depth of each cloud, the positions of stars generated inside it, and the 3D viewing angles are illustrative. A telescope image constrains the projected light distribution but cannot by itself determine the full three-dimensional structure.

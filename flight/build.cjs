@@ -16,7 +16,7 @@ function destinations(){
  const photos=require('../photo-data.cjs');
  for(const [k,[label,number,model,exposure]] of Object.entries(ids)){
   const {ly,url}=catalogue[k],{source,credit,telescope}=photos[k];
-  data[k]={label,number,model,exposure,ly,credit,source:source||url,telescope:telescope||(k==='trifid'?'La Silla':'Hubble')};
+  data[k]={label,number,model,exposure,ly,credit,source:source||url,telescope:telescope||'Hubble'};
  }
  return data;
 }

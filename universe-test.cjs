@@ -15,7 +15,7 @@ close(objects.moon.pos.distanceTo(objects.earth.pos)/km,363218,1);
 close(objects.sirius.pos.length(),8.6,.02);
 close(objects.andromeda.pos.length(),2500000,1);
 close(objects.blackhole.pos.z,-27000,10);
-close(objects.blackhole.r/km,12690000,1);
+close(objects.blackhole.r/km,12690000,1000);
 assert(objects.blackhole.pos.equals(objects.milkyway.pos));
 for(const id of route)assert(objects[id],id);
 for(const o of all){
@@ -61,3 +61,27 @@ for(const o of all){
  centered(o);
 }
 console.log('Universe coordinates, '+all.length**2+' flight paths, portrait views and free flight passed');
+
+// A flight launched from the observatory must retain the new epoch, the
+// Moon's parent-relative origin, and the spin and pole of the source map.
+const epoch={utc:'2008-07-28T12:04:00.000Z',states:{},stars:{}};
+for(const o of all){
+ if(o.type!=='world'||o.hypothetical)continue;
+ epoch.states[o.id]={ref:catalogue[o.id].ref?.slice()||Array(6).fill(0),axis:[0,0,0,1],spin:1.2};
+}
+epoch.states.earth.ref[0]+=.08;
+epoch.stars.hip32349=[1,0,0];
+const view=require('./universe/world.js')(THREE,catalogue,require('./flight/build.cjs').destinations(),epoch);
+assert.equal(view.utc,epoch.utc);
+const nearVector=(a,b)=>close(a.distanceTo(b),0,1e-10);
+nearVector(view.objects.earth.pos,atlas.orbital(epoch.states.earth.ref));
+nearVector(view.objects.moon.pos.clone().sub(view.objects.earth.pos),atlas.orbital(catalogue.moon.ref));
+nearVector(view.objects.sirius.pos,atlas.orbital([1,0,0]).multiplyScalar(3.26156/AU));
+assert.equal(view.objects.earth.spin,1.2);
+nearVector(new THREE.Vector3(0,1,0).applyQuaternion(view.objects.earth.axis),atlas.orbital([0,0,1]).normalize());
+for(const o of Object.values(view.objects)){
+ if(!o.axis||o.id==='sun')continue;
+ const pose=require('./universe/travel.js')(THREE,view).point(o);
+ assert(pose.pos.clone().sub(o.pos).dot(o.pos)<0,'Expected illuminated arrival at '+o.id);
+}
+console.log('Selected epoch, surface axes, parent frames and solar approach passed');

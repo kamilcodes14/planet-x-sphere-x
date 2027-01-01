@@ -10,6 +10,28 @@ function flightTarget(k){
  const parent=catalogue[k]?.parent;
  return flightKeys.has(parent)?parent:'solar';
 }
+// Freeze one epoch on entry. Transfer the physical vectors, never the
+// compressed scene coordinates. Satellite positions stay parent-relative.
+function flightEpoch(){
+ const jd=dynamicalJD(sim),states={},stars={};
+ const eclipticArray=v=>[v.x,-v.z,v.y];
+ for(const k of ['sun','mercury','venus','earth','moon','mars','jupiter','saturn','uranus','neptune']){
+  const d=catalogue[k],o=objects[k],u=o.userData;
+  const sample=pinned[k]||sampleJPL(seriesAt(k,d,jd),jd);
+  let v=[0,0,0];
+  if(sample)v=sample.slice(3);
+  else if(k!=='sun'&&k!=='moon'){
+   const s=A.HelioState(d.n,orbitEpoch(sim));
+   v=eclipticArray(ecliptic(new A.Vector(s.vx,s.vy,s.vz,s.t)));
+  }
+  states[k]={ref:[...eclipticArray(localPos[k]),...v],
+   axis:(u.tilt||o).quaternion.toArray(),spin:u.mesh.rotation.y};
+ }
+ for(const key of [...Object.keys(flightStars),'betelgeuse']){
+  stars[key]=eclipticArray(skyVectors[key]);
+ }
+ return {utc:new Date(sim).toISOString(),states,stars};
+}
 function leaveFlight(target){
  if(!flightRoom.open)return;
  flightRoom.close();
@@ -25,6 +47,8 @@ function startFlight(e){
  e.preventDefault();
  if(flightRoom.open)return;
  const frame=document.createElement('iframe');
+ updateSystem();
+ frame.dataset.epoch=JSON.stringify(flightEpoch());
  frame.title='Planet X · Universe flight';
  frame.allow='fullscreen';frame.src='./universe.html#'+flightTarget(selected);
  const close=document.createElement('button');

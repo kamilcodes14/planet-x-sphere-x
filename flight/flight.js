@@ -124,7 +124,7 @@ function setObject(){
  const {label,number,ly,source,credit,model}=record;
  document.title=label+' · Planet X';
  $('title').textContent=label;
- $('meta').textContent=number+'  ·  '+formatLightYears(ly);
+ $('meta').textContent=number+'  ·  ≈ '+formatLightYears(ly);
  $('photo').href='./#'+key;
  $('credit').href=source;
  $('credit').textContent=record.telescope+' · '+(credit==='ESO'?'ESO':key==='redspider'?'ESA':'NASA / ESA');

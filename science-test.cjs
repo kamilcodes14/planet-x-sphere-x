@@ -42,3 +42,20 @@ for(const [key,d] of Object.entries(catalog)){
 assert.equal(Object.keys(tables).length,87);assert.equal(Object.keys(catalog).length,194);assert.equal(count.Exoplanet,40);
 assert.equal(count.Galaxy,6);
 console.log('Reference epoch max offset (km)',worst,count)
+
+// DE440 uses separate entries for each body and its system barycentre.
+for(const key of ['sun','mercury','venus','earth','moon','mars','jupiter','saturn','uranus','neptune','pluto']){
+ const {gm,r}=catalog[key];
+ assert(Number.isFinite(gm)&&gm>0&&r>0,key);
+}
+for(const [key,g] of [['earth',9.8203],['moon',1.624],['pluto',.6158]]){
+ const {gm,r}=catalog[key];
+ assert(Math.abs(1000*gm/r**2-g)<.001,key);
+}
+for(const [key,pc,lo,hi] of [['orion',414,7,7],['betelgeuse',168,15,27]]){
+ const d=catalog[key];
+ assert.equal(d.sky[2],pc);
+ assert.equal(d.ly,Math.round(pc*3.26156));
+ assert.deepEqual(d.distanceErrorPc,[lo,hi]);
+}
+console.log('Individual gravitational parameters and distance estimates passed');
