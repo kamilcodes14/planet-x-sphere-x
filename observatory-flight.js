@@ -35,6 +35,7 @@ function flightEpoch(){
  }
  return {utc:new Date(sim).toISOString(),states,stars};
 }
+globalThis.pxReturnToBody=key=>{if(Object.hasOwn(objects,key))leaveFlight(key)};
 function leaveFlight(target){
  if(!flightRoom.open)return;
  flightRoom.close();
@@ -60,6 +61,7 @@ function openUniverse(from,arrival='',region=''){
 // produced a frame. Removing the old iframe releases its WebGL context.
 let flightFallback;
 function mountFlight(src,title,data){
+ window.dispatchEvent(new Event('px:depart'));
  const frame=document.createElement('iframe');
  frame.title=title;frame.allow='fullscreen; microphone';frame.src=src;
  Object.assign(frame.dataset,data);
@@ -95,7 +97,12 @@ for(const id of ['pxSkyTour','pxFlight'])ui(id).addEventListener('click',startFl
 flightRoom.oncancel=e=>{e.preventDefault();leaveFlight()};
 addEventListener('message',e=>{
  if(!flightWindow||e.origin!==location.origin||e.source!==flightWindow)return;
- if(e.data?.type==='px:flight-ready'){
+ if(e.data?.type==='px:guide'&&flightRoom.querySelector('iframe.current')?.src.includes('/universe.html')){
+  const {target,phase,facts,ring}=e.data;
+  const key=Object.keys(flightStars).find(k=>flightStars[k]===target)||target;
+  if(!flightKeys.has(key)&&!['solar','milkyway','hip32349','hip71683','hip91262'].includes(key))return;
+  window.dispatchEvent(new CustomEvent('px:flight-guide',{detail:{key,phase,facts,ring}}));
+ }else if(e.data?.type==='px:flight-ready'){
   revealFlight();
  }else if(e.data?.type==='px:return')leaveFlight(e.data.target);
 });

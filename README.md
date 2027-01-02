@@ -74,11 +74,20 @@ The 2K map stays in place while visible tiles load at higher magnification. Tile
 
 ## Field expeditions
 
-Select a planet in the observatory or 3D flight to start an arrival. You can also use **Expeditions** in the observatory. Stars and Sagittarius A* have a separate **Start flyby** control. Direct entry points include `/#expedition-moon`, `/#expedition-mars` and `/#expedition-jupiter`. The destination menu includes 60 targets and five Mars landing sites. The 40 exoplanet views are artistic interpretations. Planet X is hypothetical. X returns to the observatory. The field guide retains access to the original landers and Jupiter escape.
+Choose an object in **Bodies** to inspect it. The small data card offers an optional visit, probe, docking or flyby for supported destinations. **More data** expands the full readings. The same choice is available in 3D flight after you select a destination. A direct expedition link or a confirmed transfer starts the arrival. Direct entry points include `/#expedition-moon`, `/#expedition-mars` and `/#expedition-jupiter`. The destination menu includes 60 targets and five Mars landing sites. The 40 exoplanet views are artistic interpretations. Planet X is hypothetical. X returns to the observatory. The field guide retains access to the original landers and Jupiter escape.
 
 Drag to look, move with WASD or the touch stick, and press E to use equipment. The map (M) supports quick travel in Explore and waypoints in Survival. The mission log (L) records progress per site in browser storage. SpaceMind offers local mission guidance and the observatory's research service. Online research requires the hosted app.
 
 Run `npm run build` followed by `node expeditions-test.cjs` and `node sm-test.cjs`. See [terrain and mission assumptions](expeditions/TERRAIN.md) for data sources, scientific models and limits.
+
+## SpaceMind companion
+
+Open the blue orb in the observatory, 3D flight or an expedition. Asking about the view uses the selected catalogue object, flight target, or an identifiable crew member or landmark near the reticle. General answers about craters and storms describe the object's features. They cannot identify arbitrary pixels or provide live weather.
+
+- **Ask** supports speech on compatible browsers, including an optional hands-free conversation. The browser may process speech online. Stop ends listening and playback. Close the panel to stop hands-free mode. The transcript of a research question goes to the same guest service as a typed question. English, Hindi and Hinglish are available for voice and selected answers. Some controls, explanations and citations remain in English.
+- **Compare** plots two reference values and lets you vary height in units of each object's radius. The gravity and escape estimates use a spherical model. Use **Technical** for more detail.
+- **Journal** stores favourite targets, saved replies and notes in this browser on this site. You can delete individual entries or clear notes and favourites. Kestrel survey records have their own deletion control in the mission archive. These records are separate from the standalone SpaceMind workspace.
+- **Live data** keeps the original science feeds. The **Tools** menu in the observatory contains the clock, photon and gravity experiments.
 
 ## Flying Kestrel
 

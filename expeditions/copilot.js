@@ -72,18 +72,33 @@ function makeCopilot({get,save,toast}){
   if(!records.length)return 'No surveys recorded yet. Collect a sample at a base or run a station instrument. Kestrel will remember the results on this browser.';
   return 'You have survey records from '+records.length+(records.length===1?' site. ':' sites. ')+records.slice(-3).reverse().map(v=>v.name+' · '+v.site+'. '+(v[v.latest]||v.lab||v.sample||v.probe||v.scan||'Observation saved.')).join(' ')+' Open the mission archive for all records.';
  }
+ // The full viewer supplies the same hands-free controls as the observatory.
+ // Retain one-question speech support when the optional module is unavailable.
+ if(window.CompanionVoice){
+  let submit,entry;
+  const shared=new window.CompanionVoice({
+   onTranscript:text=>{if(entry?.isConnected&&!entry.disabled)entry.value=text.slice(0,500)},
+   onQuestion:text=>submit?.(text.trim().slice(0,500),true)
+  });
+  return {stop:()=>shared.stop(),say:text=>shared.say(text),callout:text=>shared.callout(text),
+   controls(node,body,input,ask){
+    submit=ask;entry=input;
+    shared.mount(node('div',null,'voiceConsole',body))
+   },get lang(){return shared.lang},voiceAvailable,recall}
+ }
  addEventListener('pagehide',stop);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
  return {stop,say,callout,controls,recall,voiceAvailable}
 }
-function explainFieldView({camera,spots,w,mode,orb,indoors,storm,driving,site,view,crew,profile}){
+function explainFieldView({camera,spots,w,mode,orb,indoors,storm,driving,site,view,crew,profile,earthAltitude}){
  if(view)return {answer:view};
  if(mode)return {answer:w.station+'. '+profile.map(([key,value])=>key+' '+value).join(', ')+'. '+w.scan};
+ if(earthAltitude!=null)return {answer:'The telescope is aimed toward Earth, '+earthAltitude.toFixed(1)+'° above the local level horizon in this scene. Nearby terrain can block the line of sight.'};
  if(crew)return {answer:'You are facing the '+['','flight commander','science officer','habitat engineer'][crew]+'. Select a crew member for a briefing'+(!orb&&!indoors?' or to ask them to accompany you.':'.')};
  // Match visible landmarks to the reticle using camera-space angles.
- let best=.135,target;
+ let best=.135/(camera.zoom||1),target;
  for(const spot of Object.values(spots)){
-  if(spot.hidden)continue;
+  if(spot.hidden||driving&&spot.k==='rover')continue;
   const v=spot.p.clone().applyMatrix4(camera.matrixWorldInverse);
   if(v.z>=0)continue;
   const delta=Math.hypot(v.x,v.y)/-v.z;
@@ -106,4 +121,38 @@ function explainFieldView({camera,spots,w,mode,orb,indoors,storm,driving,site,vi
  if(orb)return {answer:'You are '+(indoors?'on the observation deck':'outside the station')+' near '+w.name+'. '+w.brief};
  if(indoors)return {answer:'Inside '+w.zone+', pressure and temperature are controlled for the crew. Point toward a lab, life-support station or hatch to identify it.'};
  return {answer:(driving?'Rover view. ':'')+site.name+' on '+w.name+'. '+(storm?'Suspended dust scatters sunlight and reduces visibility. ':'')+(site.description||w.brief)}
+}
+
+// Only a user-initiated click may start a suggested visit or set a waypoint.
+function fieldDestination(text,worlds,sites){
+ const q=text.trim().toLowerCase();
+ // Questions about mission feasibility must still reach scientific research.
+ if(!/^(?:(?:please|can you|could you) )?(?:visit|go to|take me|travel|fly to|explore|land (?:on|at|near))\b|\b(?:jao|chalo)\b|चलो|ले जाओ|जाना है/.test(q))return;
+ const match=(word)=>(' '+q.replace(/[?!,।]/g,' ')+' ').includes(' '+word.toLowerCase()+' ');
+ for(const [k,[name]] of Object.entries(sites)){
+  if(match(name))return {key:k==='shackleton'?'moon':'mars',site:k==='shackleton'?null:k,name}
+ }
+ const aliases={moon:['चांद','चाँद','चंद्रमा','chand','chaand'],mars:['मंगल','मंगल ग्रह','mangal'],earth:['पृथ्वी','धरती','dharti'],venus:['शुक्र'],jupiter:['बृहस्पति'],saturn:['शनि'],sun:['सूर्य','सूरज'],blackhole:['black hole']};
+ for(const [key,w] of Object.entries(worlds)){
+  if([w.name,...(aliases[key]||[])].some(match))return {key,name:w.name}
+ }
+}
+function fieldPromptKind(q){
+ if(/what (am i|are we) (looking at|seeing)|what is (this|in front of me)\??$|explain (my|this) view|what.?s (this|in view)|यह क्या|ये क्या|क्या (दिख|देख)|(?:yeh?|yah) kya|kya (dikh|dekh)/i.test(q))return 'view';
+ if(/review my discoveries|what (have i|did i|have we|did we) (find|discover|collect)|previous (samples|discoveries|surveys)|my (journal|discoveries)|मेरी खोज|क्या मिला|meri khoj|kya mila/i.test(q))return 'archive';
+ if(/flight status|(?:my |check |how much )fuel|^fuel\b|telemetry|my instruments|my (speed|altitude)|landing gear|how (fast |high )?(am i|are we) (going|moving|descending)|brak(e|ing)|उड़ान|ईंधन|ब्रेक|गति|speed kya/i.test(q))return 'flight';
+ if(/what (should i do|is) next|next (step|task|objective|mission)|what now|how (?:do i|to) (?:fly|land|dock|take off)|अगला|आगे क्या|अब क्या|(?:ab|aage) kya|agla/i.test(q))return 'next';
+ if(/hazard|warning|am i safe|my suit|my (oxygen|power)|suit status|resources|how much oxygen|check status|खतरा|ख़तरा|ऑक्सीजन|khatra/i.test(q))return 'safety';
+ if(/^(what is|how much is|what's) (the )?(local |surface )?gravity( here)?[?]?$|गुरुत्व|gravity kitn/i.test(q))return 'gravity';
+}
+function fieldWarning({storm,driving,mode,survival,state,orb,indoors,shield}){
+ if(survival){
+  if(state.oxygen<25&&!indoors)return {message:'Low oxygen. Return through the airlock to replenish your suit.',move:'airlock'};
+  if(state.dose>80&&!indoors)return {message:'Exposure is high. Return to shelter through the airlock.',move:'airlock'};
+  if(state.failure||state.charge<20)return orb?{message:'Service the exterior array. Check oxygen before going outside.',move:'repair'}:{message:'Check the distribution panel and restore power.',move:'power'};
+  if(orb&&!shield)return {message:'Activate the radiation shield before deploying the probe.',move:'shield'};
+ }
+ if(storm&&!indoors)return {message:'Airborne dust limits visibility and sunlight. '+(driving?'Slow the rover.':'Stay close to shelter.')};
+ if(mode)return {message:'Watch the remote feed. The run ends when the simulated link closes.'};
+ return null
 }

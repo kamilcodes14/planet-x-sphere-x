@@ -105,8 +105,8 @@ body:has(#gTrip:not([hidden])) :is(#planetLanding,#resetAngle,#labels){display:n
 #pxFlightRoom::backdrop{background:#020408}
 #pxFlightRoom iframe{border:0;display:block;width:100%;height:100%}
 #pxFlightRoom button{position:absolute;z-index:2;top:16px;right:18px;padding:10px 14px;background:#0e1a29;color:inherit;border:1px solid #a3cbef55;border-radius:22px;cursor:pointer}
-#pxDock #pxExpedition,#pxDock #pxVisit{background:#2a2116;color:#ffda93;border-color:#ffda9359}
-#pxDock #pxExpedition:hover,#pxDock #pxVisit:hover{background:#ffe1a2;color:#0a0e12}
+#pxDock #pxVisit{background:#2a2116;color:#ffda93;border-color:#ffda9359}
+#pxDock #pxVisit:hover{background:#ffe1a2;color:#0a0e12}
 @media(min-width:901px) and (max-width:1280px){#pxBar{gap:4px}#pxDock #pxBar :is(input,button,select){padding-inline:6px;font-size:11px}}
 @media(max-width:510px){#pxDock #pxBar{max-width:calc(100vw - 24px)}#pxDate{max-width:143px}#pxBar{padding:4px;gap:3px}#pxDock #pxBar :is(button,select){padding-inline:4px}}
 
@@ -115,3 +115,66 @@ body:has(#gTrip:not([hidden])) :is(#planetLanding,#resetAngle,#labels){display:n
 #pxFlightRoom iframe.warming{opacity:0;pointer-events:none}
 #pxFlightRoom iframe.leaving{pointer-events:none}
 @media(prefers-reduced-motion:reduce){#pxFlightRoom iframe.current{transition:none}}
+
+/* Browsing and travel are separate. Time controls stay one tap away. */
+#pxDrawer{background:#070f1df5;pointer-events:auto;padding:10px;display:flex;flex-wrap:wrap;gap:6px;position:absolute;z-index:4;top:48px;right:0;border:1px solid #ffffff26;border-radius:14px;max-width:min(310px,91vw)}
+#pxDrawer>*{flex:auto}
+#pxBar #pxTools[aria-expanded=true]{background:#153858}
+#pxDock #pxVisit{border-radius:18px;padding:8px 14px}
+#pxHint:empty,.side .sub-visit,body:has(.sm-panel.open) #pxDetails{display:none!important}
+#smBtn{width:48px;height:48px;font-size:0;border:1px solid #baf0ff75;padding:0;gap:0;border-radius:50%;box-shadow:0 0 18px #38ccfa39;background:#061521cc;justify-content:center}
+#smBtn:before,.sm-head .sm-logo{content:"";background:radial-gradient(circle at 36% 28%,white 0%,#b7fbff 7%,#53b7f6 26%,#254989 49%,#112350 66%,#77d7f7 85%);box-shadow:0 0 14px #64b4ff56,inset 0 0 6px #82ebff91;border-radius:50%;border:none}
+#smBtn:before{width:34px;height:34px}
+#smBtn:hover{box-shadow:0 0 26px #65ddff70}
+#smBtn .sm-logo{display:none}
+.sm-flight{position:fixed;inset:0 12px 0 auto;max-width:none;max-height:none;background:none;border:0;padding:0;margin:auto 0;overflow:visible}
+.sm-flight::backdrop{background:#010a1545}
+.sm-flight #smPanel{position:relative;inset:0;height:min(705px,94dvh)}
+#smPanel{z-index:10;background:linear-gradient(160deg,#101c2bf7,#070f19fb 56%);height:min(710px,calc(100dvh - 100px));width:min(410px,calc(100vw - 24px));border-radius:20px;border-color:#b6dcff35;overflow:auto;overscroll-behavior:contain;font:13px/1.55 system-ui}
+#smPanel [hidden]{display:none!important}
+#smPanel>*{flex-shrink:0}
+#smPanel .sm-head{font:600 14px system-ui;letter-spacing:.025em;padding:13px 17px}
+#smPanel .sm-head .sm-logo{width:23px;height:23px}
+#smPanel .sm-x{width:32px;height:32px;font-size:20px;border-radius:50%}
+.sm-context,.sm-tabs,.sm-shortcuts,.sm-pickers,.sm-line{display:flex;align-items:center;gap:6px}
+.sm-context{padding:9px 14px 6px;font-size:15px}
+.sm-context strong{font-weight:540;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sm-star{font:22px/1 system-ui;color:#ffdb94;padding:0 3px;border:0;background:none;cursor:pointer}
+#smPanel select,#smPanel textarea{min-width:0;background:#0c1929;border:1px solid #b5d5f841;border-radius:9px;padding:7px 9px;font:12px system-ui;color:#d0e2f6}
+.sm-context select{margin-left:auto}
+.sm-tabs{margin:5px 14px;padding:3px;background:#040c15b8;border:1px solid #cdecff1c;border-radius:20px;gap:0}
+.sm-tabs button{flex:auto;text-align:center;border:none;padding:7px 3px}
+.sm-tabs button[aria-pressed=true],#smPanel .sm-go{background:#b1edff;color:#07222e}
+#smPanel .sm-log,#smPanel .sm-views{flex:auto;min-height:135px;overflow:auto;padding:12px 14px}
+#smPanel .sm-m{max-width:96%;font:13px/1.55 system-ui}
+#smPanel .sm-m.me{background:#19425d}
+#smPanel .sm-m.bot{background:#a7d1fb0b}
+#smPanel .sm-m.bot b{color:#b8e6ff}
+.sm-shortcuts{padding:0 14px 4px;flex-wrap:wrap}
+.sm-shortcuts button{color:#afe9ff;border-color:#84c7ff45;padding:7px 10px}
+.sm-audio{padding:0 14px}
+#smPanel .sm-note{color:#96b1c8;overflow-wrap:anywhere}
+#smPanel .sm-views article{margin:8px 0;border:1px solid #fff2;background:#d5ebff08;border-radius:12px;padding:12px;overflow-wrap:anywhere}
+#smPanel .sm-views p{font-size:12px;color:#bacde3;margin:8px 0;white-space:pre-wrap}
+.sm-views textarea,.sm-views>select{width:100%;margin-bottom:10px;box-sizing:border-box}
+.sm-pickers select{flex:1}
+.sm-pickers{margin-bottom:10px}
+.sm-height{display:grid;gap:6px;padding:15px 0;color:#a8c4df;font-size:12px}
+.sm-height input{width:100%;accent-color:#8cdffc}
+.sm-line{justify-content:space-between;color:#d0e9fc;font-size:13px}
+.sm-bar{height:10px;background:#adceee14;margin:5px 0 15px;border-radius:8px;overflow:hidden}
+.sm-bar i{display:block;height:100%;background:#80e2ff;border-radius:8px}
+.sm-bar:last-child i{background:#ffcc85}
+.sm-views a{display:block;font-size:12px;padding:4px 0;color:#90ddff}
+@media(max-width:760px){#smPanel{height:min(730px,calc(100dvh - 84px))}body:has(.sm-panel.open) .side{visibility:hidden}
+#pxDock #pxBar{gap:4px}#pxDock #pxBar :is(button,a){padding:7px 8px;font-size:11px}
+body .side-tab,.side{top:86px!important}}
+@media(max-height:530px){.sm-flight #smPanel,#smPanel{height:95dvh;bottom:2.5dvh}.sm-tabs{margin-block:0}}
+
+#pxDetails.brief #pxOfferRow~*{display:none}
+#pxDetails:not(.brief) #pxSummary{display:none}
+#pxSummary{color:#aabfd6;margin-bottom:10px}
+#pxOfferRow{justify-content:flex-start}
+#pxDock #pxReadout{border:none;background:transparent;color:#a6d5ee}
+@media(max-width:900px){body:has(#pxDetails.brief:not([hidden])) #pxDetails.brief{top:auto;bottom:85px;right:12px;width:min(324px,calc(100vw - 24px))}}
+@media(max-height:500px){body:has(#pxDetails.brief:not([hidden])) #pxDetails.brief{bottom:65px}}

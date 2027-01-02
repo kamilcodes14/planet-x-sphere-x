@@ -94,6 +94,7 @@ function init(){
   fly:()=>voyage.depart(()=>notifyHost('px:orbit'),'3D flight'),
   follow:()=>follow,
   callout:message=>copilot.callout(message),
+  forgetSurveys:forgetReplies,
   rest:()=>{state.oxygen=100;storeState()},
   returnToField:()=>{
    pin='';driving=false;mode='';stage.focus();
@@ -423,13 +424,17 @@ function survivalTick(dt){
  if(!survival)return;
  const exposed=!base.inside(pos.x,pos.z);
  state.elapsed+=dt;
+ const {oxygen,charge,dose}=state;
  if(exposed)state.oxygen=Math.max(0,state.oxygen-dt*.16);
  state.charge=Math.max(0,state.charge-dt*(driving?.56:storm?.18:.045));
  state.dose=Math.min(100,state.dose+dt*(exposed?.095:orb&&!done('shield')?.026:0));
  if(state.elapsed>=75&&!state.failure&&!done(orb?'repair':'power')){
-  state.failure=true;toast(orb?'Array fault · repair the exterior array':'Power fault · repair the distribution panel');
+  state.failure=true;const notice=orb?'Array fault · repair the exterior array':'Power fault · repair the distribution panel';toast(notice);copilot.callout(notice);
  }
  if(state.failure)state.charge=Math.max(0,state.charge-dt*.2);
+ if(oxygen>=25&&state.oxygen<25)copilot.callout('Suit oxygen below 25 percent. Return through the airlock.');
+ else if(dose<=80&&state.dose>80)copilot.callout('Exposure above 80 percent. Seek shelter.');
+ else if(charge>=20&&state.charge<20)copilot.callout('Power below 20 percent. Check the array.');
  if(state.dose>=100||state.oxygen<=0||state.charge<=0){
   state.dose=0;state.charge=state.oxygen=100;state.failure=false;state.elapsed=0;mode='';driving=false;progress=0;base.setProbe?.(0);fx?.dive(0);fx?.fly(0,true);
   setView(0,orb?4.4:-2);storeState();
@@ -515,7 +520,8 @@ function row(title,detail,fn,ico='arrow',art){
  b.insertAdjacentHTML('beforeend',icon(ico));return b;
 }
 function sheet(title,caption){
- if(selectedPanel==='SpaceMind')copilot.stop();
+ if(selectedPanel==='SpaceMind'&&title!=='SpaceMind')copilot.stop();
+ document.body.classList.toggle('withMind',title==='SpaceMind');
  selectedPanel=title;held.clear();show('notice',false);show('sheet',true);show('curtain',true);
  $('title').textContent=title;$('caption').textContent=caption;
  body.replaceChildren();body.scrollTop=0;
@@ -523,6 +529,7 @@ function sheet(title,caption){
 function close(){
  if($('sheet').hidden)return;
  if(selectedPanel==='SpaceMind')copilot.stop();
+ document.body.classList.remove('withMind');
  selectedPanel='';show('sheet',false);show('curtain',false);held.clear();stage.focus();renderHUD();
 }
 function switchWorld(k,site){
@@ -634,7 +641,7 @@ function help(){
  sheet('Field guide','Controls & science');
  p('Drag the scene to look around. Use WASD or arrow keys to move, Shift to run and Space to jump outside. E operates the nearest control. Press M for the map or L for your mission log. Escape closes a panel or exits.');
  p('Select a crew member for a mission briefing. Outside you can ask the crew to follow, wait or resume work. At a surface base, use Helmet or Follow (V) to switch camera views while walking outside.');
- p('Press P for a description of the current view. Enable spoken guidance in SpaceMind for landing callouts and answers. Voice input depends on browser support.');
+ p('Open the blue SpaceMind orb to ask a question or press P for a description of the current view. Enable spoken guidance for flight callouts. Voice input depends on browser support. Close the panel to stop listening and resume the simulation.');
  p('On touch screens, drag the left stick to move and swipe the landscape to look around. Tap a marker to travel or interact.');
  row('Board Kestrel','Return to the ship and depart',()=>{close();$('shipButton').click()});
  row('Mission archive','Review samples from all destinations',voyage.manifest,'book');
@@ -782,52 +789,130 @@ function work(k){
  }
 }
 
+function forgetReplies(){
+ history=[];
+ if(host)parent.pxForgetField?.(key)
+}
 function assistant(prompt){
- sheet('SpaceMind',w.name+' · Field assistant');
+ const flying=voyage.active(),indoors=base.inside(pos.x,pos.z);
+ const tr=(en,hi,mix)=>copilot.lang==='hi'?hi:copilot.lang==='hinglish'?mix:en;
+ sheet('SpaceMind',w.name+' · '+(flying?'Flight':'Field')+' simulation paused');
+ $('mind').dataset.state=pending?'busy':'';
  const form=node('form'),input=node('input',null,'',form),submit=node('button','↑','',form);
  input.placeholder='Ask about '+w.name+'…';input.maxLength=500;input.required=true;
  input.setAttribute('aria-label','Question');submit.setAttribute('aria-label','Ask SpaceMind');
  form.onsubmit=e=>{e.preventDefault();ask(input.value.trim())};
  copilot.controls(node,body,input,ask,pending);
- const status=voyage.active()?voyage.status():survival?'Suit oxygen '+Math.ceil(state.oxygen)+'%, power '+Math.ceil(state.charge)+'%, training exposure '+Math.round(state.dose)+'%.'+(state.failure?' Power fault detected.':''):'Explore mode has unlimited oxygen and power.';
- const context=[w.zone,site.name,mode?profile(id,progress).map(pair=>pair.join(' ')).join(', '):'',w.brief,status,'Next objective: '+(next()?.[1]||'none'),state.notes[0]?.text].join(' ');
- if(pending){input.disabled=submit.disabled=true;p('Checking research sources…')}
- for(const item of history){
-  node('strong',item.q);node('p',item.answer,'answer');
-  for(const [i,c] of (item.citations||[]).entries())link('['+(i+1)+'] '+(c.source_file||c.title||'Source'),c.url);
-  if(item.move&&!mode&&!voyage.active())row('Locate '+spots[item.move].label,'',()=>approach(item.move),'pin');
-  if(item.label)node('p',[item.label,...(item.warnings||[])].join(' '),'foot');
+ const reading=mode?profile(id,progress):[];
+ const status=flying?voyage.status():survival?'Suit oxygen '+Math.ceil(state.oxygen)+'%, power '+Math.ceil(state.charge)+'%, training exposure '+Math.round(state.dose)+'%.'+(state.failure?' Power fault detected.':''):'Explore mode has unlimited oxygen and power.';
+ const warning=flying?null:fieldWarning({storm,driving,mode,survival,state,orb,indoors,shield:done('shield')});
+ const target=next(),goal=target&&spots[target[0]];
+ const sceneGuide=()=>explainFieldView({camera,spots,w,mode,orb,indoors,storm,driving,site,
+  view:flying?voyage.describe():'',crew:flying||mode?null:env.people.pick({x:0,y:0}),profile:reading,
+  earthAltitude:!flying&&zoomed?land?.meta?.earthAltitude:null});
+ const context=[w.zone,site.name,status,mode?reading.map(pair=>pair.join(' ')).join(', '):'',
+  warning?.message,'Next objective '+(target?.[1]||'none'),state.notes[0]?.text,w.brief].join(' ');
+ function offer(title,text,action,fn){
+  const card=node('div',null,'offer');
+  node('strong',title,'',card);node('p',text,'',card);
+  if(action)node('button',action,'',card).onclick=fn
  }
- const suggestions=voyage.active()?['What should I do next?','Check flight status']:['What should I do next?',mode?'Read my instruments':'Check my suit',orb?'Explain this observation':'Analyze my sample'];
+ function answer(item){
+  node('strong',item.q);
+  const result=node('p',item.answer,'answer');result.setAttribute('role','status');
+  for(const [i,c] of (item.citations||[]).entries())link('['+(i+1)+'] '+(c.source_file||c.title||'Source'),c.url);
+  if(item.move&&!mode&&!flying&&spots[item.move])waypoint(item.move);
+  if(item.visit&&!mode){
+   const dest=item.visit;
+   row(dest.key==='mars'&&!dest.site?'Choose Mars landing site':'Visit '+dest.name,'Optional trip · '+worlds[dest.key].zone,
+    ()=>dest.key==='mars'&&!dest.site?regions():switchWorld(dest.key,dest.site),'planet');
+  }
+  if(item.label)node('p',[item.label,...(item.warnings||[])].join(' '),'foot');
+  if(copilot.voiceAvailable)node('button','Listen to answer','replyButton').onclick=()=>copilot.say(item.answer)
+ }
+ function waypoint(k){
+  row('Locate '+spots[k].label,'Mark a waypoint without moving',()=>{pin=k;close();toast('Waypoint set · '+spots[k].label)},'pin')
+ }
+ if(pending){
+  input.disabled=submit.disabled=true;
+  node('p','Checking research sources…').setAttribute('role','status')
+ }else if(history.length)answer(history[0]);
+ else if(flying)offer('Flight brief',voyage.instructions(),'Review telemetry',()=>ask('Check flight status'));
+ else if(warning)offer(mode?'Instrument feed':'Field conditions',warning.message,'Review status',()=>ask(mode?'Read my instruments':'Check my suit'));
+ else if(goal)offer('Suggested mission',target[1]+' · '+fmt(meters(goal.p))+' m away. '+(target[0]==='sample'?w.brief:''),'Show next step',()=>ask('What should I do next?'));
+ else offer('Survey complete','Review your measurements or continue exploring.','Review discoveries',()=>ask('Review my discoveries'));
+ const suggestions=['What am I looking at?','What should I do next?',flying?'Check flight status':mode?'Read my instruments':'Check my suit'];
+ if(!flying)suggestions.push(orb?'Explain this observation':'Analyze my sample');
  const question={moon:'What evidence did LCROSS find for lunar ice?',mars:'How does MOXIE make oxygen?',jupiter:'Can we land on Jupiter?',europa:'What evidence supports an ocean beneath Europa’s ice?'}[key];
- if(question&&host)suggestions.splice(1,0,question);
- suggestions.push('What am I looking at?','Review my discoveries');
- if(!pending)for(const q of suggestions)row(q,'',()=>ask(q),'sound');
- if(!pending)row('Mission archive','Samples and instrument records from all worlds',voyage.manifest,'book');
+ if(question&&host)suggestions.push(question);
+ suggestions.push('Review my discoveries');
+ if(!pending){
+  h('Ask SpaceMind');
+  for(const q of suggestions)row(q,'',()=>ask(q),'sound').classList.add('promptChip');
+  if(history.length>1){
+   const previous=node('details');node('summary','Earlier questions · '+(history.length-1),'',previous);
+   for(const item of history.slice(1)){node('strong',item.q,'',previous);node('p',item.answer,'answer',previous)}
+  }
+  row('Mission archive','Local survey records and privacy controls',voyage.manifest,'book');
+  if(history.length)row('Clear local replies','Remove this panel’s recent questions and answers',()=>{copilot.stop();forgetReplies();assistant()},'x');
+ }
  if(!host)link('Open in observatory for research','./#expedition-'+key);
- else node('p','Mission guidance runs locally. Research questions use the observatory’s online SpaceMind service. Verify generated answers against original sources.','foot');
+ else node('p','Field guidance is simulated. Research questions use online SpaceMind. Check generated answers against the linked sources.','foot');
  if(typeof prompt==='string')ask(prompt);
  async function ask(q,spoken=false){
-  if(!q||pending)return;
-  let result;
+  if(!q||pending)return '';
+  if(!spoken)copilot.stop();
+  const kind=fieldPromptKind(q),destination=fieldDestination(q,worlds,sites);
   const field=(answer,move)=>({answer,move,label:'Mission guidance · simulation'});
-  if(/what (am i|are we) (looking at|seeing)|what is (this|in front of me)\??$|explain (my|this) view/i.test(q)){
-   result={label:'View guide · simulation',...explainFieldView({camera,spots,w,mode,orb,indoors:base.inside(pos.x,pos.z),storm,driving,site,
-    view:voyage.active()?voyage.describe():'',crew:voyage.active()?null:env.people.pick({x:0,y:0}),profile:profile(id,progress)})};
-  }else if(/review my discoveries|what (have i|did i|have we|did we) (find|discover|collect)|previous (samples|discoveries|surveys)/i.test(q))result=field(copilot.recall());
-  else if(voyage.active()&&/flight status|fuel|telemetry|my instruments/i.test(q))result=field(status);
-  else if(voyage.active()&&/what (should i do|is) next|next (step|task|objective)|what now|how (?:do i|to) (?:fly|land|dock|take off)/i.test(q))result=field(voyage.instructions());
-  else if(/what (should i do|is) next|next (step|task|objective)|what now/i.test(q))result=mode?field('Watch the instrument readings until the feed ends. Tap the progress indicator to adjust the simulation speed.'):next()?field((next()[0]==='sample'?w.brief:next()[1]+'.')+' '+(survival?'Set a waypoint for ':'Select ')+spots[next()[0]].label+' to continue.',next()[0]):field('Survey complete. Your results are in the mission log.');
-  else if(/(my suit|my (oxygen|power)|suit status|resources|how much oxygen|check status)/i.test(q))result=field(status,state.failure?(orb?'repair':'power'):survival&&state.oxygen<25?(orb?'airlock':'oxygen'):null);
-  else if(mode&&/instrument|telemetry|my reading/i.test(q))result=field(profile(id,progress).map(r=>r.join(' ')).join(' · ')+'. '+w.scan);
-  else if(!orb&&/my (rock|core|sample)|analy[sz]e (the )?sample/i.test(q))result=done('lab')?field(labNote):done('sample')?field(w.scan+' Use the sample bench to finish the analysis.','lab'):field(w.brief,'sample');
+  const previous=history[0];
+  let result;
+  if(destination){
+   const same=destination.key===key&&(!destination.site||destination.site===site.id);
+   const msg=same?tr('You are already here.','आप अभी यहीं हैं।','Aap pehle se yahin hain.'):
+    mode?tr('End the instrument run before travelling.','यात्रा से पहले उपकरण का काम पूरा करें।','Travel se pehle instrument run band karein.'):
+    tr('Select the visit below to travel. Nothing launches until you choose it.','यात्रा शुरू करने के लिए नीचे दिए गए विकल्प को चुनें।','Travel shuru karne ke liye neeche visit select karein.');
+   result={...field(destination.name+' · '+msg),visit:!same&&!mode?destination:null}
+  }else if(kind==='view'){
+   result={label:'View guide · simulation',...sceneGuide()};
+   if(copilot.lang==='hi'||copilot.lang==='hinglish'){
+    const spot=spots[result.move];
+    result.answer=spot?tr('सामने '+spot.label+' है, लगभग '+Math.round(spot.d)+' मीटर दूर।','Saamne '+spot.label+' hai, kareeb '+Math.round(spot.d)+' metre door.'):
+     tr('आप '+w.name+' का सिमुलेशन देख रहे हैं। ','Aap '+w.name+' ka simulation dekh rahe hain. ')+result.answer
+   }
+  }else if(kind==='archive')result=field(copilot.recall());
+  else if(flying&&['flight','safety'].includes(kind))result=field(status);
+  else if(kind==='next'){
+   if(flying)result=field(voyage.instructions());
+   else if(warning)result=field(warning.message,warning.move);
+   else if(goal){
+    const hint={
+     sample:w.brief,station:'Deploy the sensor package to record local conditions.',lab:'Run the collected sample through the analysis bench.',
+     vault:'Heat a split of the lunar core and adjust recovery to measure the simulated water yield.',
+     power:'Check the array and bring power back online.',oxygen:id==='mars'?'Run the electrolyser to convert carbon dioxide into oxygen.':'Check habitat life support.',
+     antenna:'Use the relay to transmit your findings.',greenhouse:'Adjust light intensity and duration to reach the daily target.',
+     scan:w.brief,probe:w.brief,shield:'Raise the radiation shield before operating the remote instruments.',
+     repair:'Suit up and pass through the airlock to reach the exterior array.'
+    }[goal.k]||target[1]+'.';
+    const distance=fmt(meters(goal.p));
+    result=field(tr(hint+' '+goal.label+' is '+distance+' m away.','अगला काम '+target[1]+' है। '+goal.label+' यहाँ से '+distance+' मीटर दूर है।','Agla kaam '+target[1]+' hai. '+goal.label+' yahan se '+distance+' metre door hai.'),goal.k)
+   }
+   else result=field(tr('Survey complete. Your results are in the mission log.','सर्वे पूरा हुआ। नतीजे मिशन लॉग में हैं।','Survey complete hai. Results mission log mein hain.'))
+  }else if(kind==='safety')result=field(status+' '+(warning?.message||'No active training alerts.'),warning?.move);
+  else if(mode&&/instrument|telemetry|my reading/i.test(q))result=field(reading.map(r=>r.join(' ')).join(' · ')+'. '+w.scan);
+  else if(!orb&&!flying&&/my (rock|core|sample)|analy[sz]e (the )?sample/i.test(q))result=done('lab')?field(labNote):done('sample')?field(w.scan+' Use the sample bench to finish the analysis.','lab'):field(w.brief,'sample');
   else if(/explain this observation/i.test(q))result={...field(w.scan),citations:[{source_file:w.name,url:w.source}]};
-  else if(/^(find|locate|go to|where is|take me to) /i.test(q)){
-   const target=Object.keys(spots).find(k=>[k,spots[k].label.toLowerCase()].some(s=>q.toLowerCase().includes(s)));
-   if(target)result=field(spots[target].label+' is '+fmt(meters(spots[target].p))+' m away.',target)
+  else if(!flying&&/^(find|locate|go to|where is|take me to) /i.test(q)){
+   const dest=Object.keys(spots).find(k=>[k,spots[k].label.toLowerCase()].some(s=>q.toLowerCase().includes(s)));
+   if(dest)result=field(spots[dest].label+' is '+fmt(meters(spots[dest].p))+' m away.',dest)
+  }else if(!flying&&previous?.move&&spots[previous.move]&&/^(?:where is it|how (?:far|close)|show me|locate it|take me there)/i.test(q)){
+   const dest=spots[previous.move];
+   result=field(dest.label+' is '+fmt(meters(dest.p))+' m away. You can mark it below.',dest.k)
   }
-  if(!result&&/^(what is|how much is|what's) (the )?(local |surface )?gravity( here)?[?]?$/i.test(q)&&!orb){
-   result={answer:'The reference acceleration here is '+w.g+' m/s², about '+(w.g/9.81*100).toFixed(1)+'% of standard Earth gravity. Local terrain and rotation can change the actual value.',label:'Approximate surface gravity',citations:[{source_file:w.name,url:w.source}]};
+  if(!result&&kind==='gravity'&&!orb){
+   const g=w.g+' m/s²',fraction=(w.g/9.80665*100).toFixed(1)+'%';
+   result={answer:tr('Reference surface gravity is '+g+', about '+fraction+' of standard Earth gravity. Local terrain and rotation can change the actual value.',
+    'सतह का गुरुत्व त्वरण लगभग '+g+' है, यानी पृथ्वी के मानक गुरुत्व का '+fraction+'।',
+    'Surface gravity lagbhag '+g+' hai, Earth ki standard gravity ka '+fraction+'.'),label:'Approximate surface gravity',citations:[{source_file:w.name,url:w.source}]};
   }
   if(!result){
    pending=true;assistant();
@@ -835,14 +920,16 @@ function assistant(prompt){
     result=await parent.pxFieldAsk(key,q,context);
     if(!result?.answer)throw Error('No response')
    }catch{
-    result={answer:'Research is unavailable right now. You can still ask for mission guidance or check the reference below.',citations:[{source_file:w.name,url:w.source}]}
+    result={answer:tr('Research is unavailable right now. You can still ask for mission guidance or check the reference below.','अभी ऑनलाइन शोध उपलब्ध नहीं है। आप मिशन के बारे में पूछ सकते हैं।','Online research abhi available nahi hai. Mission ke baare mein pooch sakte hain.'),citations:[{source_file:w.name,url:w.source}]}
    }finally{pending=false}
   }
   history.unshift({q,...result});history.length=Math.min(6,history.length);
   if(selectedPanel==='SpaceMind'){
    assistant();
-   if(spoken)copilot.say(result.answer);else copilot.callout(result.answer)
-  }else toast('SpaceMind · Response ready')
+   if(!spoken)copilot.callout(result.answer);
+   else if(!window.CompanionVoice)copilot.say(result.answer)
+  }else $('mind').dataset.state='reply';
+  return result.answer
  }
 }
 requestAnimationFrame(()=>{

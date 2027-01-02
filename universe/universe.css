@@ -138,3 +138,7 @@ aside a{color:var(--gold);margin-right:5px}
  content:"";display:inline-block;vertical-align:middle;width:10px;height:10px;background:currentColor;
  clip-path:polygon(15% 7%,95% 7%,95% 87%,80% 87%,80% 32%,10% 100%,0 90%,68% 22%,15% 22%)
 }
+
+#flightGuide{background:radial-gradient(circle at 37% 30%,white 0%,#b7fbff 8%,#53b7f6 26%,#254989 47%,#112350 61%,#77d7f7 86%);box-shadow:0 0 15px #62b9ff40,inset 0 0 6px #82ebff91;border:1px solid #a1eafa96;width:30px;height:30px}
+@media(max-width:450px){nav{gap:2px}nav .leave{margin-left:1px}header{--edge:12px}#flightGuide{width:26px;height:26px}#pick{gap:5px;padding-inline:8px}}
+@media(max-width:355px){#pick span{display:none}}

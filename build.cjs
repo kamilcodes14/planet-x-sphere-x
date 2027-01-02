@@ -67,7 +67,10 @@ change('async function initialize(){', read('connect.js')+'\n async function ini
 change('detectSessionInUrl:false','detectSessionInUrl:false},global:{fetch:timedFetch');
 const first=s.indexOf('async function discovery(q)'),last=s.indexOf('function toggle(open)',first);
 if(first<0||last<0)throw Error('Cannot locate chat transport');
-s=s.slice(0,first)+read('spacemind.js')+'\n'+s.slice(last);
+s=s.slice(0,first)+['spacemind','mentor','companion-panel'].map(f=>read(f+'.js')).join('\n;\n')+'\n'+s.slice(last);
+change("btn.setAttribute('aria-expanded',open);if(open)inp.focus();","btn.setAttribute('aria-expanded',open);companion.toggle(open);");
+change('<button class="sm-btn"', '<script src="./companion-voice.js"></script><button class="sm-btn"');
+put('companion-voice.js',read('companion-voice.js'));
 change(/window\.addEventListener\('planetx:body-selected'.*?\n/, "window.addEventListener('planetx:body-selected',onTarget);\n");
 change("send(query,true);","send(query,true,'',null,'feed:'+Array.from(dataMenu.querySelectorAll('[data-space-query]')).indexOf(action));");
 change("I’m connected to the SpaceMind research engine. Ask about planets, astronomy, research papers, or live space data.","Select an object and ask about its orbit or evidence. Guest research connects on demand.");
@@ -88,7 +91,7 @@ if(chatStart<0||chatEnd<0)throw Error('Missing chat shell');
 const chat=s.slice(chatStart,chatEnd).replace('<script src="./vendor/supabase.js">','<script defer src="./vendor/supabase.js">');
 const sourceHelper=read('interface.js').split('const jplURL=')[1].split('const fmt=')[0];
 put('explore.html',`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Planet X · Explore</title><script src="./vendor/astronomy.browser.min.js"></script><style>${s.slice(s.indexOf('<style>')+7,s.indexOf('</style>'))}
+<title>Planet X · Explore</title><script src="./companion-voice.js"></script><script src="./vendor/astronomy.browser.min.js"></script><style>${s.slice(s.indexOf('<style>')+7,s.indexOf('</style>'))}
 ${read('styles.css')}
 body{background:radial-gradient(ellipse at 50% 30%,#112339,#02050d 78%);display:grid;place-items:center}
 #quick{width:min(90vw,460px);line-height:1.7;font-size:15px;padding:26px;border:1px solid #ffffff26;border-radius:18px;background:#090e19}

@@ -52,7 +52,7 @@ The automatic and manual terminal descent exercises use local metres, constant g
 
 ## Flight crew and arrival cameras
 
-Direct planet selections from the catalogue, discovery list or 3D flight start an arrival. The guided tour and manual flight controls keep their own cameras. **Hold orbit** stops the countdown. **Skip** takes you to the landing site or observatory. At a base you can select a crew member to locate an objective. **V** or the Helmet and Follow buttons change the outdoor walking camera.
+Planet selections in the catalogue, discovery list and 3D flight offer a visit. Only confirming a trip or opening a direct expedition link starts the arrival. The guided tour and manual flight controls keep their own cameras. **Hold orbit** stops the countdown. **Skip** takes you to the landing site or observatory. At a base you can select a crew member to locate an objective. **V** or the Helmet and Follow buttons change the outdoor walking camera.
 
 The astronauts and station staff are fictional. Their movements are animated for the scale of the ramp and buildings. They do not simulate gait in reduced gravity, human radiation tolerance or the feasibility of a human mission. Walking on orbital decks assumes a fictional means of holding the crew to the floor. There are no established crewed bases on these other worlds.
 

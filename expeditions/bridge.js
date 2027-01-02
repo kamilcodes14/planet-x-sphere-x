@@ -11,16 +11,48 @@
   const site=key==='mars'&&['jezero','olympus','gale','polar','valles'].includes(region)?'/'+region:'';
   mountFlight('./expeditions.html#'+key+site,'Planet X · Expeditions',{utc:new Date(sim).toISOString()});
  }
- const jump=()=>openField(keys.has(selected)?selected:'moon');
- ui('pxExpedition').onclick=jump;
- ui('pxVisit').onclick=jump;
- const selectFocus=focus;
- // Only explicit destination choices start an arrival. Returning to a
- // target or browsing data from a tour should preserve the orbital view.
- focus=function(k,visit=false){
-  selectFocus(k);ui('pxVisit').hidden=!keys.has(k);
-  if(visit&&arrive(k)&&!flightRoom.open)openField(k);
+ // Browsing never starts an expedition. The same explicit action is used
+ // on a data card and in a SpaceMind suggestion.
+ const labels={moon:'Visit Artemis Base',mars:'Explore Jezero Crater',earth:'Land on Earth',mercury:'Visit Mercury',venus:'Deploy the Venus probe',
+  jupiter:'Visit Jupiter station',saturn:'Dock at Saturn',neptune:'Dock at Neptune',uranus:'Dock at Uranus',europa:'Explore Europa’s ice',titan:'Visit Titan',enceladus:'Visit Enceladus',pluto:'Visit Pluto',
+  blackhole:'Observe Sagittarius A*',planetx:'Visit hypothetical Planet X'};
+ window.pxOffer=k=>labels[k]||(keys.has(k)?(arrive(k)?'Survey from orbit':'Start a flyby'):flightKeys.has(k)?'Explore in 3D':'');
+ window.pxVisitBody=k=>{
+  if(flightRoom.open&&!flightRoom.querySelector('iframe.current[src*="universe.html"]'))return;
+  if(keys.has(k))openField(k);
+  else if(flightKeys.has(k))openUniverse(k);
  };
+ ui('pxVisit').onclick=()=>window.pxVisitBody(selected);
+ const updateOffer=k=>{
+  const offer=window.pxOffer(k);
+  ui('pxVisit').hidden=!offer;
+  ui('pxVisit').textContent=offer+'  →';
+  const d=catalogue[k];
+  ui('pxSummary').textContent=k==='planetx'?'Hypothetical · illustrative model':
+   (d?.g==='Exoplanet'?'Exoplanet · artist’s model':d?.r?'Radius · '+d.r.toLocaleString('en-US')+' km':d?.ly?'Estimated distance · '+d.ly.toLocaleString('en-US')+' ly':d?.g||'');
+  brief(!!offer);
+ };
+ function brief(on){
+  details.classList.toggle('brief',on);
+  ui('pxReadout').textContent=on?'More data':'Less data';
+  ui('pxReadout').setAttribute('aria-expanded',String(!on));
+ }
+ ui('pxReadout').onclick=()=>brief(!details.classList.contains('brief'));
+ ui('pxMore').addEventListener('click',()=>{if(!details.hidden)brief(false)});
+ const selectFocus=focus;
+ focus=function(k){
+  if(!objects[k])return;
+  selectFocus(k);updateOffer(k);
+  window.dispatchEvent(new CustomEvent('px:focus',{detail:k}));
+ };
+ updateOffer('earth');
+ const box=ui('pxDrawer'),tools=ui('pxTools');
+ for(const id of ['pxSpeed','pxDate','pxNow','pxHome','lightLaunch','gravityLaunch'])if(ui(id))box.append(ui(id));
+ function drawer(open){box.hidden=!open;tools.setAttribute('aria-expanded',String(open))}
+ tools.onclick=()=>drawer(box.hidden);
+ document.addEventListener('pointerdown',e=>{if(!box.contains(e.target)&&!tools.contains(e.target))drawer(false)});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')drawer(false)});
+ box.addEventListener('click',e=>{if(e.target.closest('button'))drawer(false)});
  let legacy=false;
  for(const b of document.querySelectorAll('[data-lander]'))b.addEventListener('click',e=>{
   if(legacy)return;

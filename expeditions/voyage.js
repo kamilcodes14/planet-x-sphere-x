@@ -1,3 +1,16 @@
+// Same touchdown tolerances as KestrelPilot. At maximum thrust the engine
+// provides g + 6 m/s², hence a net braking acceleration of 6 m/s² without
+// aerodynamic assistance. Warn early to leave a short reaction interval.
+function landingCue(s){
+ if(!s.manual||s.landed)return '';
+ const down=Math.max(0,-s.v),brakeDistance=Math.max(0,(down*down-2.4**2)/12);
+ if(down>2.4&&s.h<brakeDistance+down*.9)return 'Brake now · Hold thrust';
+ if(s.fuel<8)return 'Low propellant · Consider abort';
+ if(Math.hypot(s.x,s.z)>1.8)return 'Off target · Steer toward centre';
+ if(s.h<20&&Math.hypot(s.vx,s.vz)>1.25)return 'Reduce sideways speed';
+ if(s.h<50&&s.gear<1)return 'Check landing gear';
+ return ''
+}
 // The same vehicle moves between the orbital scene and the local field.
 // Cabin geometry is a separate render pass, so its windows show the flight.
 function makeVoyage(env,ui){
@@ -21,6 +34,7 @@ function makeVoyage(env,ui){
  const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
  let nextTrip=null,freshLanding=false,seated=false,gearCalled=false;
  const radio=text=>ui.callout?.(text);
+ let lastCue='',lastCueTime=-Infinity;
  let autoStart=false,autoExit=false,briefing=false;
  function hold(){
   autoStart=briefing=false;close();refresh()
@@ -76,7 +90,7 @@ function makeVoyage(env,ui){
  function start(auto=true){
   close();ensureGround();state=pilot.reset();manual=!auto;
   parked=moored=fault=false;
-  gearCalled=false;
+  gearCalled=false;lastCue='';lastCueTime=-Infinity;
   if(ground)set('entry');else set(stellar?'flyby':'docking');
   radio(robot?'Probe away. Crew remaining in orbit.':ground?'Beginning descent to '+port+'.':stellar?'Starting instrument pass.':'Matching speed with the station.');
  }
@@ -185,6 +199,15 @@ function makeVoyage(env,ui){
   },'book');
   h('Flight history');
   for(const e of record.events.slice(0,20)){h(e.name+' · '+e.site);p(e.text)}
+  if(record.events.length||cargo.length||record.flights)row('Clear mission archive','Remove saved flight history and survey measurements',()=>{
+   sheet('Clear mission archive?','Kestrel 01 · This browser');
+   p('Delete archived surveys and flights from every destination on this browser? Site progress and mission logs will stay on each world.');
+   primary('Keep archive',manifest);
+   row('Delete archive permanently','This cannot be undone.',()=>{
+    record.events=[];record.cargo={};record.flights=0;save(archiveKey,record);
+    ui.forgetSurveys?.();manifest()
+   })
+  },'x');
  }
  function menu(){
   sheet('Flight plan',w.name+' · Kestrel 01');
@@ -228,7 +251,8 @@ function makeVoyage(env,ui){
  }
  function guide(){
   sheet('Flight guide','Kestrel 01 · Simulation');
-  p('Planet arrivals start automatically. Hold orbit pauses the countdown. After touchdown, watch the crew disembark or choose Join crew. On a base expedition, use V to switch between follow and helmet views outside.');
+  p('A confirmed visit starts the arrival countdown. Hold orbit pauses the countdown. After touchdown, watch the crew disembark or choose Join crew. On a base expedition, use V to switch between follow and helmet views outside.');
+  row('Ask SpaceMind','View guide, flight telemetry and optional spoken alerts',()=>$('mind').click(),'sound');
   p('Drag to orbit the ship or look around the cabin. Press C for the cockpit, passenger and exterior views, M for the flight plan and E to use the primary action. Use WASD or the touch stick to walk.');
   p('In manual descent, hold Space or Hold thrust to slow down. WASD and the touch stick control horizontal motion. Stay within 1.8 m of the pad centre. Touch down below 2.4 m/s vertically and 1.25 m/s horizontally. Restore guidance early if you drift.');
   p('The opening views, high-altitude entry, ascent, docking and flybys are time-compressed animations. The final landing exercise integrates local gravity, steering, thrust and approximate drag. The fuel gauge represents a limited manoeuvre budget. Each new approach and ascent starts with a fresh stage.');
@@ -298,8 +322,13 @@ function makeVoyage(env,ui){
   if(phase==='orbit'&&id==='remote')return w.brief;
   if(phase==='orbit')return ground?(robot?'Deploy the robotic probe. The crew stays in orbit.':'Begin descent to '+port+'. Open Flight plan to fly manually or change destinations.'):stellar?'Start a remote observation pass and dock with the observatory.':'Match speed with the orbital station and dock. A robotic probe can travel below the clouds.';
   if(phase==='descent')return robot?'Monitoring the pressure vessel. The lower atmosphere slows its descent.':manual?'Hold thrust to brake. Steer with WASD or the stick. Centre the dot and slow below 2.4 m/s.':'Guidance is holding the pad centre. Gear extends below 94 m. Watch vertical speed at touchdown.';
-  if(phase==='entry')return 'Approach in progress. '+(manual?'Prepare to brake with Space or Hold thrust.':'Guidance will take over for final descent.');
-  if(phase==='cabin')return 'Walk with WASD or the stick. Drag to look around. Select Rooms for quick access.';
+  if(phase==='entry')return robot?'The uncrewed pressure vessel will descend through dense gas. Monitor the feed from orbit.':'Approach in progress. '+(manual?'Prepare to brake with Space or Hold thrust.':'Guidance will take over for final descent.');
+  if(phase==='cabin')return seated?'You are at the flight controls. Select '+status().primaryLabel+' when ready. Move to stand up.':'Walk with WASD or the stick. Drag to look around. Select Rooms to reach the flight deck.';
+  if(phase==='docking')return 'Kestrel is matching the station’s orbital velocity. Monitor the closing range and port lock before entering.';
+  if(phase==='flyby')return 'The remote instruments are recording a simulated pass. After docking, review the data in the mission archive.';
+  if(phase==='ascent'||phase==='depart')return 'The ascent program is running. '+(nextTrip?'Your next destination is '+nextTrip.name+'. Open Flight plan to cancel that transfer.':'Choose a destination once you are in orbit.');
+  if(phase==='abort')return 'The emergency ascent stage is returning the crew to orbit.';
+  if(phase==='eva')return 'Explore the spaceport on foot. Select Board ship to visit Kestrel, or Lift off to head into orbit.';
   if(phase==='landed')return robot?'Read and transmit the surface measurements.':'Choose Join crew to explore the surface or board the ship and open the flight deck to launch again.';
   return steps[phase]+' · '+w.name;
  }
@@ -372,9 +401,13 @@ function makeVoyage(env,ui){
   }
   show('vRate',moving()&&!manual);text('vRate',rate+'×');
   show('vSkip',phase==='orbit'||(!robot&&['entry','descent'].includes(phase)));
-  const warning=manualLand&&state.h<65&&state.v<-Math.sqrt(10*state.h+4);
-  show('vCue',warning||phase==='entry'&&clock>4.8);
-  text('vCue',warning?'Brake now · Hold thrust':'Final approach');
+  const warning=manualLand?landingCue(state):'';
+  show('vCue',!!warning||phase==='entry'&&clock>4.8);
+  text('vCue',warning||'Final approach');
+  if(warning&&warning!==lastCue&&(time-lastCueTime>2||warning.startsWith('Brake'))){
+   radio(warning);lastCueTime=time;lastCue=warning
+  }
+  if(!warning)lastCue='';
   show('mapButton',true);show('log',true);
  }
  function walk(dt,dx,dz){
@@ -538,6 +571,23 @@ function makeVoyage(env,ui){
   if(code==='KeyE'&&!$('vMain').disabled)primaryAction();
   if(code==='KeyM')menu();if(code==='KeyL')manifest();if(code==='KeyH')guide();
  }
+ function briefingData(){
+  const telemetry=status();
+  let message=steps[phase]+' · '+w.name+' · '+telemetry.rows.map(([name,value])=>name+' '+value).join(', ')+'.';
+  if(phase==='descent'){
+   if(robot)return message+' The Venus probe is unpowered. Atmospheric drag slows the fall. The crew stays in orbit.';
+   const offset=Math.hypot(state.x,state.z),drift=Math.hypot(state.vx,state.vz);
+   const gear=state.gear===0?'stowed':state.gear>=1?'locked':'deploying';
+   message+=' Gear '+gear+'. Pad offset '+offset.toFixed(1)+' m. Sideways speed '+drift.toFixed(1)+' m/s.';
+   if(state.chute>.01)message+=' Parachute deployed.';
+   if(manual){
+    const warning=landingCue(state);
+    message+=' '+(warning?warning+'. ':'')+'Manual landing. Hold thrust or Space to brake. Steer with WASD or the stick. Keep within 1.8 m of centre. Aim below 2.4 m/s vertically and 1.25 m/s sideways. Enable Autopilot early if unsure.';
+   }else message+=' Automatic guidance is active.';
+  }
+  if(phase==='entry')message+=robot?' The probe will descend by itself.':manual?' Manual braking begins at final approach.':' The autopilot will brake during final approach.';
+  return message
+ }
  function describe(){
   if(phase==='cabin')return (vehicle().spots[selected]?.label||'Kestrel 01')+' inside the pressurized cabin. '+instructions();
   if(robot&&!inSpace())return 'A remote camera follows a robotic pressure vessel over the Venera 13 plains. The crew remains in orbit.';
@@ -553,6 +603,6 @@ function makeVoyage(env,ui){
  autoStart=briefing=!stellar;
  refresh();
  return {active,advance,draw,depart,describe,collect,board:fieldShip,manifest,guide,menu,drag,keypress,moving,instructions,
-  status:()=>steps[phase]+' · '+(robot&&!inSpace()?'Remote probe':Math.round(state.fuel)+'% fuel')+' · '+(inSpace()?w.name:Math.round(state.h)+' m above pad · '+state.v.toFixed(1)+' m/s vertical')+' · '+count()+' survey sites',
+  status:briefingData,
   rescue:()=>rescue('Flight interrupted')};
 }

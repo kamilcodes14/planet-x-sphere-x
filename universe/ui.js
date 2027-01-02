@@ -156,7 +156,7 @@ function updateLabels(){
  }
 }
 let arrivalTarget=null;
-function visit(id,view='orbit',guided=false,instant=false,arrive=true){
+function visit(id,view='orbit',guided=false,instant=false,arrive=false){
  const o=Object.hasOwn(objects,id)?objects[id]:objects.earth;
  arrivalTarget=arrive&&!instant&&!guided&&view==='orbit'&&o.type==='world'&&o.id!=='sun'&&Object.hasOwn(objects,id)?o:null;
  auto=guided;paused=false;dwell=0;dirty=true;held.clear();panel();
@@ -327,6 +327,11 @@ requestAnimationFrame(loop);
 // its parent. The telescope action explicitly selects the current object.
 if(window.parent!==window){
  const send=(type,target)=>window.parent.postMessage({type,target},location.origin);
+ const guide=$('flightGuide');guide.hidden=false;
+ guide.onclick=()=>{
+  const phase=fly.travel?'Approaching':fly.free?'Free flight target':'Orbit view';
+  window.parent.postMessage({type:'px:guide',target:fly.target.id,phase,ring:fly.view==='rings'&&!fly.travel,facts:$('factText').textContent},location.origin);
+ };
  document.querySelector('.leave').onclick=e=>{e.preventDefault();send('px:return')};
  $('telescope').onclick=e=>{e.preventDefault();send('px:return',fly.target.id)};
  window.addEventListener('keydown',e=>{
@@ -336,6 +341,6 @@ if(window.parent!==window){
   send('px:flight-ready');
   const target=window.frameElement?.dataset.arrival;
   if(target==='rings')visit('saturn','rings');
-  else if(target&&Object.hasOwn(objects,target))visit(target);
+  else if(target&&Object.hasOwn(objects,target))visit(target,'orbit',false,false,true);
  });
 }

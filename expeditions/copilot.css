@@ -4,3 +4,47 @@
 .radioTools button:hover{border-color:var(--ice)}
 .radioStatus{font-size:11px;color:#a7baca;line-height:1.45;margin:7px 0 18px}
 .radioStatus:empty{display:none}
+
+/* Leave the centre of the scene clear. Original landers and 3D flight
+   remain in the guide and destination panel. */
+#dock :is(#classic,#flight){display:none}
+#dock{border:0;padding-top:0}
+body.flying:not(.warning) #dock{justify-content:start}
+#dock #mind{
+ width:44px;height:44px;border-radius:50%;flex:none;padding:0;margin-left:auto;
+ background:radial-gradient(ellipse at 35% 24%,#557a99 1%,#174368 38%,#0c1831 66%,#3d69ad 99%);
+ box-shadow:0 0 17px #5bc6ff3b,inset 0 0 4px #89d6ff96;
+ border:1px solid #ade5ff9c;color:#eefaff;transition:box-shadow .18s;
+}
+#dock #mind svg{width:22px;height:22px;color:inherit;display:block}
+#dock #mind:hover,#dock #mind:focus-visible{box-shadow:0 0 18px #5bc6ff94,inset 0 0 10px #c3efffad}
+#dock #mind[data-state="reply"]{border-color:#83ffd3;background:#12645c}
+#dock #mind[data-state="busy"]{border-color:var(--gold)}
+#keys:not(:empty){margin-left:auto}
+body.withMind #curtain{backdrop-filter:none;background:#01050a28}
+body.withMind #sheet{top:auto;bottom:16px;max-height:calc(100% - 32px);width:min(402px,calc(100% - 32px));height:max-content}
+body.withMind .sheetTop{padding:16px 18px 14px}
+body.withMind #title{font-size:23px}
+body.withMind #caption{font-size:10px}
+body.withMind #content{padding:15px 18px 18px}
+body.withMind #content .answer{margin:7px 0;line-height:1.55}
+body.withMind #content .foot{font-size:11px;line-height:1.45;margin:8px 0 12px}
+body.withMind #content .row{font-size:13px;min-height:42px;padding:9px 12px;border-radius:12px}
+body.withMind #content .row strong{font-size:13px;font-weight:520}
+body.withMind #content .promptChip{display:inline-flex;margin:3px 5px 3px 0;padding:9px 11px;min-height:34px;max-width:100%;width:auto;background:#99d8fc0c;border-radius:16px;line-height:1.4}
+body.withMind #content .promptChip svg{display:none}
+body.withMind .voiceConsole{margin:0 0 10px}
+body.withMind #content .offer{border:1px solid #9cdeff42;border-radius:14px;margin:12px 0;padding:13px;background:linear-gradient(105deg,#0d3556a0,#13243944)}
+body.withMind #content .offer strong{display:block;font-weight:550}
+body.withMind #content .offer p{font-size:13px;margin:4px 0 0}
+body.withMind #content .offer button,.replyButton{color:var(--ice);padding:8px 0 0;text-align:left;font-size:13px}
+body.withMind #content .offer button:hover,.replyButton:hover{color:var(--gold)}
+body.withMind #content details{border-top:var(--br);border-bottom:var(--br);margin:14px 0 6px}
+body.withMind #content summary{cursor:pointer;padding:12px 0;color:#bdcddb;font-size:13px}
+@media(max-width:760px){
+ #dock{justify-content:start}
+ #dock #mind{width:39px;height:39px}
+ body.withMind #sheet{left:auto;right:8px;bottom:8px;max-height:calc(100% - 16px);width:min(402px,calc(100% - 16px))}
+ body.withMind #content{padding:12px 14px}
+}
+@media(max-height:550px){#dock #mind{width:34px;height:34px}}

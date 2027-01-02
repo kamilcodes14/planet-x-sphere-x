@@ -1,10 +1,20 @@
 // Preserve a snapshot of each request, including those queued during slow provider calls.
-const pendingJobs=[],history=new Map(),library=new Map();
+const pendingJobs=[],history=new Map(),fieldHistory=new Map(),library=new Map();
+function rememberTurn(memory,t,q,r){
+ if(!r.retry&&!r.offer){const past=memory.get(t.key)||[];memory.set(t.key,[...past,q.slice(0,100)+' → '+r.answer.slice(0,210)].slice(-2))}
+}
 const clean=s=>String(s||'').normalize('NFKD').toLowerCase().replace(/[‐‑–−]/g,'-').replace(/[^a-z0-9]+/g,' ').trim();
 const word=(hay,needle)=>(' '+clean(hay)+' ').includes(' '+clean(needle)+' ');
 const aliases={moon:['the moon','lunar','LCROSS'],sun:['solar'],mars:['martian'],jupiter:['jovian'],saturn:['saturnian'],earth:['terrestrial earth'],jwst:['jwst','james webb'],iss:['international space station','iss'],halley:['halley'],blackhole:['sgr a','sagittarius a star'],planetx:['planet nine','planet 9'],whirlpool:['m51','messier 51'],orion:['m42','messier 42'],andromeda:['m31','messier 31']};
 const names=items().flatMap(b=>[b.querySelector('.nm').textContent,...(aliases[b.dataset.body]||[])].map(n=>({b,n:clean(n)}))).sort((a,b)=>b.n.length-a.n.length);
+function targetNames(q){
+ const translated=String(q).replace(/चन्द्रमा|चंद्रमा|चाँद|चांद|\bcha+nd\b/gi,' moon ')
+ .replace(/मंगल|\bmangal\b/gi,' mars ').replace(/पृथ्वी|धरती|\b(?:dharti|prithvi)\b/gi,' earth ')
+ .replace(/बृहस्पति/gi,' jupiter ').replace(/शनि|\bshani\b/gi,' saturn ').replace(/सूर्य|सूरज/gi,' sun ');
+ return translated
+}
 function identify(q){
+ q=targetNames(q);
  const matches=names.filter(x=>word(q,x.n));
  // If an instrument observed another named body, search that body first.
  const target=matches.find(x=>!['jwst','hubble','spherex'].includes(x.b.dataset.body));
@@ -304,17 +314,21 @@ function trimAnswer(data,t){
 }
 async function answerJob(job){
  const {t,q,action}=job;
+ const settings=job.settings||{};
+ const contextual=typeof mentor!=='undefined'&&mentor.guideJob(job);if(contextual)return contextual;
  if(action.startsWith('feed:'))return live(feeds[Number(action.slice(5))],t,q);
  if(['gap','evidence','papers'].includes(action))return scientific(job);
  if(/(?:current|latest|live|today).*(?:solar activity|solar flare|space weather)|^(?:solar activity|space weather)\??$/i.test(q))return live('weather',t,q);
  const local=localAnswer(job);if(local)return local;
- const prior=history.get(t.key)||[];
+ const prior=(t.field?fieldHistory:history).get(t.key)||[];
  const context=action==='overview'||/\b(orbit|ephemeris|distance|position|measurements?|speed|velocity|radius|gravity|spin|simulation)\b/i.test(q);
- const followUp=/^(?:it|its|why|and|then|how (?:about|does it|did it)|what about)\b/i.test(q)&&!identify(q);
+ const followUp=/^(?:it|its|why|and|then|also|explain|tell me more|how|what about|aur|kyu)|\b(?:that|this|there|it|those|they)\b|क्यों|और/i.test(q)&&!identify(q);
  // The research service routes text that mentions orbital quantities to a
  // calculator. Keep unrelated numbers and field activities out of the query.
  const fieldContext=t.field&&/\b(simulat\w*|mission log|my (?:experiment|instrument|measurements?|readings?|data|mission))\b/i.test(q);
  const prompt=(action==='overview'?'Give a concise scientific overview of '+t.name+' and explain the selected measurements.':q)+'\nTarget: '+t.name+'. Resolve pronouns to this object. Use sources directly about this target. Separate calculations and estimates from measurements. Never infer facts from simulated sizes or positions. If search coverage is limited, say what you could not verify without implying the evidence does not exist.'+
+ (settings.lang==='hi'?'\nRespond in Hindi using Devanagari.':settings.lang==='hinglish'?'\nRespond in clear conversational Roman-script Hinglish.':'')+
+ (settings.level==='Technical'?'\nGive a technical explanation with units and model limits.':'\nExplain in accessible language. Distinguish observations, hypotheses and simulations.')+
  (context?'\nObservatory, '+t.time+': '+t.summary:'')+(fieldContext?'\nSimulated field exercise. Measurements below are synthetic. '+t.fieldContext:'')+(followUp&&prior.length?'\nRecent questions and answers for this target: '+prior.join(' | '):'');
  const data=await callService('research',{question:prompt.slice(0,3200),depth:'technical',use_web:null});
  const tool=data.citations?.find(c=>c.origin==='spacemind-tool-v1');
@@ -333,6 +347,7 @@ async function answerJob(job){
  return r
 }
 function queueJob(job){
+ job.settings??=mentor.preferences();
  job.holder=status('Waiting for '+job.t.name+'…');job.holder._target=job.t;
  pendingJobs.push(job);runJobs()
 }
@@ -354,10 +369,9 @@ async function runJobs(){
     else if(job.action==='overview')r=guide(t,note+' Showing the observatory record instead of a live answer.');
     else r={label:'Research unavailable',answer:note,citations:refs(t),retry:true}
    }
-   if(!r.retry){
-    const past=history.get(t.key)||[];history.set(t.key,[...past,q.slice(0,100)+' → '+r.answer.slice(0,210)].slice(-2))
-   }
+   rememberTurn(history,t,q,r);
    netState(r.label);renderResult(r,holder);
+   companion.result(job,r);
    if(r.retry){
     const retry=document.createElement('button');retry.textContent='Retry';retry.className='sm-chip';
     retry.onclick=()=>{retry.remove();queueJob({...job})};holder.appendChild(retry)
@@ -366,26 +380,25 @@ async function runJobs(){
  }finally{busy=false;if(pendingJobs.length)runJobs()}
 }
 let chatTopic=null,sceneKey=null;
-function send(v,skipFocus=false,key='',target=null,action='chat'){
+function send(v,skipFocus=false,key='',target=null,action='chat',reply=null){
  const q=String(v||inp.value).trim();if(!q)return;
  if(!v)inp.value='';
  const paper=/^(?:(?:find|search|show)(?: me)?(?: for)? )?(?:research |arxiv )?papers?\b/i.test(q);
  const request=!skipFocus&&!paper&&action==='chat'?distancePair(q):null;
  const hit=request?request.subject:!skipFocus?identify(q):null;
- if(!skipFocus&&/^(reset|reset view)$/i.test(q)){document.getElementById('pxHome').click();netState('Navigation');add('bot','SpaceMind','Camera reset.');return}
- if(!skipFocus&&!paper&&/^(?:go to|zoom to|focus(?: on)?|show me) /i.test(q)&&hit&&clean(q).replace(/^(go to|zoom to|focus on|focus|show me) (the )?/,'')===hit.n){
-  hit.b.click();netState('Navigation');add('bot','SpaceMind','Viewing '+hit.b.querySelector('.nm').textContent);return
- }
- const scene=window.pxTarget();
+ if(!skipFocus&&!mentor.inFlight()&&/^(reset|reset view)$/i.test(q)){document.getElementById('pxHome').click();netState('Navigation');add('bot','SpaceMind','Camera reset.');reply?.('Camera reset.');return}
+ const scene=mentor.current();
  if(sceneKey!==scene.key){sceneKey=scene.key;chatTopic=null}
- const t=hit?window.pxTarget(hit.b.dataset.body):target||(chatTopic&&!skipFocus?window.pxTarget(chatTopic):scene);
+ const aboutView=/what (?:am i|are we) (?:looking at|seeing|viewing)|explain (?:this|my) view|where am i|ये क्या है|यह क्या है|(?:ye|yeh) kya hai/i.test(q);
+ const id=hit?.b.dataset.body||(!skipFocus&&!target&&chatTopic);
+ const t=aboutView||id===scene.key?scene:id?window.pxTarget(id):target||scene;
  if(!action.startsWith('feed:'))chatTopic=t.key;
  if(!skipFocus&&paper)action='papers';
  if(action==='chat'&&/research gaps?|open questions/i.test(q))action='gap';
  if(action==='chat'&&/^(?:review|show|evaluate) (?:the )?evidence/i.test(q))action='evidence';
  add('me','',action==='overview'?'Explain '+t.name+' and its measurements.':action==='gap'?'Research questions for '+t.name:action==='evidence'?'Evidence for '+t.name:q);
  const pair=request?{other:window.pxTarget(request.other),value:window.pxSeparation(t.key,request.other)}:null;
- queueJob({q,t,action,pair,proposal:skipFocus&&action==='gap'&&!q.startsWith('Identify open research')?q:null})
+ queueJob({q,t,action,pair,reply,proposal:skipFocus&&action==='gap'&&!q.startsWith('Identify open research')?q:null})
 }
 function onTarget(e){
  const {name,prompt,action}=e.detail||{};if(!name)return;toggle(true);
@@ -407,6 +420,9 @@ window.pxFieldAsk=async function(key,question,summary){
  const action=/^(find |show )?(research )?papers?\b/i.test(q)?'papers':'chat';
  const request=action==='chat'&&distancePair(q);
  const pair=request&&request.other!==key?{other:window.pxTarget(request.other),value:window.pxSeparation(key,request.other)}:null;
- const r=await answerJob({q,action,pair,t:{...t,field:true,fieldContext:String(summary).slice(0,450)}});
+ const settings=typeof mentor!=='undefined'?mentor.preferences():{};
+ const r=await answerJob({q,action,pair,settings,field:true,t:{...t,field:true,fieldContext:String(summary).slice(0,450)}});
+ rememberTurn(fieldHistory,t,q,r);
  return {answer:r.answer,label:r.label,citations:unique(r.citations||[]).slice(0,8),warnings:r.warnings||[]};
 };
+window.pxForgetField=key=>fieldHistory.delete(key);
