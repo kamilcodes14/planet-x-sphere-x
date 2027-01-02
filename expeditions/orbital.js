@@ -634,5 +634,5 @@ function makeOrbital(env){
   for(const draw of displays)draw(clock);
  }
  update(0,0);
- return {update,setProbe,inside,interact,stand,dispose(){lens?.dispose()}};
+ return {panorama,update,setProbe,inside,interact,stand,dispose(){lens?.dispose()}};
 }

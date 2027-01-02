@@ -6,7 +6,7 @@ function makeHabitat(env){
  scene.add(base,rover);
  const red=id==='mars', name=({moon:'ARTEMIS',mars:'ARES',mercury:'CALORIS',pluto:'TOMBAUGH',titan:'KRAKEN',europa:'CONAMARA',enceladus:'TIGER'})[id]||'OUTPOST';
  const title=name+'   /   01',accent=red?'#f1a43d':'#f47532';
- const stand={airlock:[0,6.1],hatch:[0,-2],command:[1.6,-4.2],lab:[-9.6,-4],greenhouse:[9.3,-4],oxygen:[8,-4.1],crew:[0,-12],medical:[0,-12],power:[14,9.3],antenna:[-15,4.3],lander:[17,-9.8],rover:[-3.2,9]};
+ const stand={airlock:[0,6.1],hatch:[0,-2],command:[1.6,-4.2],lab:[-9.6,-4],greenhouse:[9.3,-4],oxygen:[8,-4.1],crew:[0,-12],medical:[0,-12],power:[14,9.3],antenna:[-15,4.3],rover:[-3.2,9]};
  const spot=(key,label,x,y,z)=>addSpot(key,label,x,y,z,key==='lander'?4.2:key==='rover'?3.5:3.2);
  let seed=928003;const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
  // Reuse geometry and instance colours. A standard portion of each material
@@ -430,9 +430,9 @@ function makeHabitat(env){
   cyl(X,h,Z,.082,.23,'#ff532b',0,0,0,lamp);
   if(!y)block(X-.23,Z-.23,X+.23,Z+.23);
  }
- // Return vehicle and a circular service pad. Stowed thrusters, thermal
- // blankets, landing legs, supported boarding ladder and cockpit glazing.
- const X=18.9,Z=-15.82;
+ // Circular service pad. The moving vehicle is rendered by makeShip.
+ const {x:X,z:Z}=env.pad;
+ stand.lander=[X,Z+7.35];
  block(X-3.81,Z-3.82,X+3.81,Z+3.82);
  cyl(X,.052,Z,6.7,.09,steel);
  cyl(X,.112,Z,5.83,.035,orange);
@@ -441,30 +441,7 @@ function makeHabitat(env){
   const a=j*pi/14;
   glow(X+6.12*Math.sin(a),.128,Z+6.12*Math.cos(a),.33,.064,.086,j%4===0?orange:ice,0,a);
  }
- for(const [y,r,h,c] of [[1.08,.87,1.67,black],[1.87,2.03,.39,blue],[2.67,2.06,1.29,pale],[3.31,2.22,.23,steel],[3.55,2.08,.27,blue],[4.63,2.1,1.99,white],[5.63,2.08,.23,accent],[6.12,2,.79,blue],[6.56,2.03,.14,white],[7.29,.67,.29,steel],[7.51,.51,.23,dark]])cyl(X,y,Z,r,h,c);
- orb(X,6.53,Z,2.02,.78,2.02,white);
- for(let i=0;i<4;i++){
-  const a=pi*.25+i*H,s=Math.sin(a),c=Math.cos(a);
-  box(X+1.79*s,2.64,Z+1.79*c,1.86,1.26,.92,'#fff',0,a,0,foil);
-  for(const j of [-1,1]){
-   rod(X+s*2+j*c*.71,2.28,Z+c*2-j*s*.71,X+s*4.48,.32,Z+c*4.48,.119,steel);
-   rod(X+s*1.51+j*c*.61,1.83,Z+c*1.51-j*s*.61,X+s*3.4,.64,Z+c*3.4,.067,dark);
-  }
-  rod(X+s*2.16,3.13,Z+c*2.16,X+s*4.48,.32,Z+c*4.48,.121,pale);
-  cyl(X+s*4.48,.29,Z+c*4.48,.53,.27,dark);
-  box(X+2*s,4.77,Z+2*c,.59,.66,.58,steel,0,a);
-  for(const j of [-1,1])cyl(X+2.23*s,4.77+j*.39,Z+2.23*c,.089,.16,black);
- }
- for(let i=0;i<12;i++){
-  const a=pi*i/6;
-  box(X+2*Math.sin(a),6.11,Z+2*Math.cos(a),.126,.91,.163,white,0,a);
- }
- box(X,4.42,Z+2.13,1.47,1.91,.28,dark);
- box(X,4.44,Z+2.31,1.21,1.65,.12,pale);
- cyl(X,4.77,Z+2.39,.267,.1,rubber,H);
- for(const i of [-1,1])rod(X+i*.62,3.66,Z+2.51,X+i*.62,.21,Z+4.81,.047,pale);
- for(let i=0;i<12;i++)box(X,3.49-i*.29,Z+2.57+i*.19,1.23,.056,.206,steel);
- spot('lander','Lander',X,1.53,Z+4.41);
+ spot('lander','Kestrel 01',X,1.53,Z+5.6);
  // Six-wheel EVA vehicle. Front is local -Z. The driver sits behind
  // the forward rack. Wheel rotation follows the distance it has travelled.
  rover.position.set(-5.6,0,9);rover.rotation.y=-.42;

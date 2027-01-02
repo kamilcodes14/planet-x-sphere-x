@@ -74,8 +74,16 @@ The 2K map stays in place while visible tiles load at higher magnification. Tile
 
 ## Field expeditions
 
-Open the **Expeditions** menu in the observatory or use **Start expedition** in 3D flight. Direct entry points include `/#expedition-moon`, `/#expedition-mars` and `/#expedition-jupiter`. The destination menu switches between 19 worlds and five Mars landing sites. X returns to the observatory. The field guide retains access to the original landers and Jupiter escape.
+Open the **Expeditions** menu in the observatory or use **Enter orbit** or **Start flyby** in 3D flight. Direct entry points include `/#expedition-moon`, `/#expedition-mars` and `/#expedition-jupiter`. The destination menu switches between 19 worlds and five Mars landing sites. X returns to the observatory. The field guide retains access to the original landers and Jupiter escape.
 
 Drag to look, move with WASD or the touch stick, and press E to use equipment. The map (M) supports quick travel in Explore and waypoints in Survival. The mission log (L) records progress per site in browser storage. SpaceMind offers local mission guidance and the observatory's research service. Online research requires the hosted app.
 
 Run `npm run build` followed by `node expeditions-test.cjs` and `node sm-test.cjs`. See [terrain and mission assumptions](expeditions/TERRAIN.md) for data sources, scientific models and limits.
+
+## Flying Kestrel
+
+Use **Begin descent** to fly automatically or choose **Flight plan → Manual landing**. C toggles the cockpit and exterior views. Use WASD or touch steering for horizontal control and hold Space or the thrust control to brake. Keep the landing point within 1.8 m of the centre and touch down below 2.4 m/s vertically and 1.25 m/s horizontally. The flight plan also includes a controller fault drill. **Skip** takes you to the destination.
+
+Choose **Disembark** when the ramp opens. On returning, choose **Kestrel → Rooms → Flight deck → Lift off**. Use **Archive** to check samples and flight history. Venus is robotic. For Earth and Venus, open the flight plan to dock with the original orbital station. Select a destination at the upper left or return to 3D flight through the guide.
+
+Run `node kestrel-test.cjs` after the build to exercise all nine descent profiles and manual flight safety cases.

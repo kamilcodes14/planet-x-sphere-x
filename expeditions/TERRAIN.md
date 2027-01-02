@@ -38,3 +38,14 @@ The four giant-planet descents use idealized dry adiabatic profiles with tempera
 Titan’s track measures horizontal travel. The Europa depth scale starts at the hypothetical ice–ocean boundary. The airlocks, habitats, exterior work platforms, vehicles, oxygen production, radiation shielding, biological experiments and supply limits are fictional training scenarios. [MOXIE](https://doi.org/10.1126/sciadv.abp8636) demonstrated oxygen production from Martian atmospheric carbon dioxide.
 
 The stellar graphs show Planck radiance per unit wavelength at representative effective temperatures. The solar approach uses inverse-square flux relative to the start at 45 solar radii. The timing exercise uses the Schwarzschild solution for a stationary clock outside a nonrotating black hole. Sagittarius A* may rotate. The visual scale, approach rates and instrument colours are chosen for legibility.
+
+## Kestrel flight
+
+Kestrel 01 is a fictional vehicle. The orbital views are composed for visibility. Angular size, attitude, location above the destination and orbital paths are illustrative. The altitudes on the approach display describe the scenario. The program compresses deorbit, high-altitude entry, rendezvous, ascent and return to orbit. These are visual transitions, with no trajectory prediction or thermal analysis.
+
+The automatic and manual terminal descent exercises use local metres, constant gravity and 0.01-second maximum time steps. Vertical acceleration combines thrust, gravity and quadratic drag. Atmospheric density, the ballistic coefficient and the parachute drag term are simplified. The fuel gauge tracks a 525 m/s manoeuvre allowance, not total rocket mass or a mission budget. The approach and ascent stages each start full. The backup controller, abort stage and rescue reset are training features.
+
+- Lunar, Mercurian and icy moon approaches use powered braking. Pluto's thin atmosphere provides very little braking. Mars and Titan use parachutes before powered landing. The Earth vehicle uses powered terminal descent near a fictional coastal spaceport.
+- The [Venus](https://science.nasa.gov/venus/venus-facts/) flight releases a one-way robotic probe. After the high-altitude chute sequence, a drag-limited fall ends in a crushable landing ring. The 737 K and 92 bar readings are representative conditions. The landscape near the Venera 13 site is a reconstruction.
+- Jupiter, Saturn, Uranus and Neptune use remote instruments from orbital platforms. Stellar and black hole flybys are conceptual remote observations. The renderer does not evaluate radiation shielding, spacecraft survival or interstellar travel times.
+- The archive stores completed observations by site and the last 60 events in this browser on this preview domain. The virtual samples are records. No real material is transported.

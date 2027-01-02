@@ -45,7 +45,7 @@ const tasks=orb?[
 const next=()=>tasks.find(([k])=>!done(k));
 let yaw=0,pitch=orb?.11:.04,up=0,lift=0,speed=0,t=0,driving=false,storm=false,mode='',lock=false,pin='',nearby='',progress=0,paused=false;
 let zoomed=false;
-let renderer,land,base,fx,env,low,view,blankTimer,roverYaw=0,history=[],pending=false,walked=0,selectedPanel='';
+let voyage,renderer,land,base,fx,env,low,view,blankTimer,roverYaw=0,history=[],pending=false,walked=0,selectedPanel='';
 const live=()=>!mode&&!lock&&$('sheet').hidden;
 function toast(s,ms=3300){clearTimeout(blankTimer);$('notice').textContent=s;show('notice',true);blankTimer=setTimeout(()=>show('notice',false),ms)}
 function transfer(text,fn){
@@ -73,7 +73,7 @@ function init(){
  Object.assign(sun.shadow.camera,{near:.2,far:500,left:-36,right:36,top:36,bottom:-36});sun.shadow.camera.updateProjectionMatrix();
  sun.shadow.bias=-.00009;sun.shadow.normalBias=.026;
  scene.add(sun,hemi,sun.target);resize();addEventListener('resize',resize);
- env={scene,camera,renderer,id,site,utc,low,lights:{sun,hemi},addSpot,block,height:()=>0};
+ env={scene,camera,renderer,id,site,utc,low,pad:new V(14,.154,21),lights:{sun,hemi},addSpot,block,height:()=>0};
  if(orb){base=makeOrbital(env)}
  else{
   land=makeTerrain(env);env.height=land.height;
@@ -86,6 +86,16 @@ function init(){
  }
  for(const k of state.done)base.interact(k,true);
  fx?.deploy(done('station'));fx?.drill(done('sample'));
+ voyage=makeVoyage(env,{w,key,base,land,fx,$,show,held,stick,close,sheet,p,row,primary,datum,h,toast,get,save,transfer,icon,host,link,regions,destinations,
+  fly:()=>notifyHost('px:orbit'),
+  rest:()=>{state.oxygen=100;storeState()},
+  returnToField:()=>{
+   pin='';driving=false;mode='';stage.focus();
+   if(orb)setView(0,4.4,0,.11);
+   else setView(env.pad.x-6.5,env.pad.z+5.8,.28,.035);
+   renderHUD();
+  }
+ });
  configure();inputs();renderHUD();
  step(0);
  show('loader',false);notifyHost('px:flight-ready');
@@ -93,14 +103,19 @@ function init(){
 function configure(){
  $('world').textContent=w.name;
  $('mode').classList.toggle('danger',survival);$('mode').querySelector('span').textContent=survival?'Survival':'Explore';
- $('worlds').onclick=destinations;$('help').onclick=help;$('mode').onclick=rules;
- $('mapButton').onclick=navigation;$('log').onclick=journal;$('mind').onclick=assistant;
+ $('worlds').onclick=destinations;$('help').onclick=()=>voyage.active()?voyage.guide():help();$('mode').onclick=rules;
+ $('mapButton').onclick=()=>voyage.active()?voyage.menu():navigation();$('log').onclick=()=>voyage.active()?voyage.manifest():journal();$('mind').onclick=assistant;
  $('close').onclick=$('curtain').onclick=close;
  $('classic').textContent=orb?'Emergency escape':'Original lander';
  show('classic',host&&['mars','moon','jupiter'].includes(key));$('classic').onclick=()=>notifyHost('px:classic');
- show('flight',host&&['moon','mars','jupiter','saturn','earth','sun','mercury','venus','neptune','uranus','hip32349','hip71683','hip91262','betelgeuse','blackhole'].includes(key));
+ show('flight',host);
  $('flight').onclick=()=>notifyHost('px:orbit');
  $('main').onclick=action;$('objective').onclick=()=>mode?probeHelp():approach(pin||next()?.[0]);
+ $('shipButton').onclick=()=>{
+  if(mode)return toast('Finish the instrument run before boarding.');
+  if(survival&&!orb&&nearby!=='lander')return approach('lander');
+  driving=false;voyage.board()
+ };
  $('jump').onclick=jump;
  $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>toast('Full screen unavailable'));
  show('full',document.fullscreenEnabled);
@@ -126,7 +141,7 @@ function complete(k,note){
  if(pin===k)pin='';
  if(k==='station')fx?.deploy(true);
  if(k==='sample')fx?.drill(true);
- base.interact(k,true);storeState();renderHUD();
+ base.interact(k,true);voyage?.collect(k,note);storeState();renderHUD();
 }
 function meters(p){return Math.hypot(p.x-pos.x,p.z-pos.z)}
 function blocked(x,z,car=driving){
@@ -180,7 +195,7 @@ function values(rows){
 const actions={hatch:'Suit up & exit',probe:'Deploy probe',scan:'Scan spectrum',shield:'Raise shield',airlock:'Enter base',antenna:'Use relay',lander:'Board lander',station:'Deploy sensors',sample:'Collect sample',lab:'Analyze sample',rover:'Drive rover',repair:'Repair array'};
 const scanName={blackhole:'Run clock test',earth:'Start Earth scan',sun:'Launch solar probe',star:'Scan starlight',venus:'Launch aerostat',europa:'Launch sub',titan:'Fly drone'};
 function renderHUD(){
- if(!base)return;
+ if(!base||voyage?.active())return;
  nearest();
  const indoor=base.inside(pos.x,pos.z);
  const focus=spots[pin]||spots[next()?.[0]],alert=survival&&(state.oxygen<18||state.charge<15||state.dose>80||state.failure);
@@ -265,7 +280,7 @@ function action(){
   renderHUD();toast('Drive with WASD or the stick · Drag to look');return
  }
  if(k==='probe')return startProbe();
- if(k==='lander'&&host&&['moon','mars'].includes(key))return notifyHost('px:classic');
+ if(k==='lander'){driving=false;return voyage.board()}
  work(k);
 }
 function magnify(on){
@@ -291,6 +306,7 @@ function inputs(){
  stage.onpointerdown=e=>{stage.focus();stage.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,id:e.pointerId}};
  stage.onpointermove=e=>{
   if(!drag||drag.id!==e.pointerId||!live())return;
+  if(voyage.active()){voyage.drag(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;return}
   yaw-=(e.clientX-drag.x)*.0048;pitch=clamp(pitch-(e.clientY-drag.y)*.0045,-1.4,1.42);
   drag.x=e.clientX;drag.y=e.clientY;
  };
@@ -315,6 +331,7 @@ function inputs(){
   if(e.ctrlKey||e.metaKey||e.altKey||!$('sheet').hidden)return;
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
   held.add(e.code);if(e.repeat)return;
+  if(voyage.active())return voyage.keypress(e.code);
   if(e.code==='KeyE')action();if(e.code==='Space')jump();
   if(e.code==='KeyM')navigation();if(e.code==='KeyL')journal();if(e.code==='KeyH')help();
  });
@@ -390,12 +407,17 @@ function positionCamera(){
  }
  camera.updateMatrixWorld();
 }
-function draw(){renderer.render(view||scene,camera)}
+function draw(){if(voyage?.active())voyage.draw(0);else renderer.render(view||scene,camera)}
 let last=0,hud=0,autoSave=0;
 function step(now){
- const dt=last?Math.min(.12,(now-last)*.001):.016;
+ const frameTime=last?Math.min(.55,(now-last)*.001):.016;
+ const dt=Math.min(.12,frameTime);
  last=now;
  if(document.hidden||!$('sheet').hidden){requestAnimationFrame(step);return}
+ if(voyage.active()){
+  if(!lock){voyage.advance(frameTime);if(voyage.active())voyage.draw(dt)}
+  requestAnimationFrame(step);return
+ }
  if(!lock){
   t+=dt;
   if(!mode)move(dt);
@@ -456,6 +478,7 @@ function switchWorld(k,site){
 addEventListener('hashchange',()=>location.reload());
 function destinations(){
  sheet('Expeditions','Planet X · '+Object.keys(worlds).length+' destinations');
+ if(voyage.active())row('Flight plan','Kestrel · Descent and docking controls',voyage.menu,'map');
  if(key==='mars')row('Change landing site',site.name+' · 5 regions',regions,'map');
  for(const [label,keys] of [
   ['Featured missions',['moon','mars','jupiter']],['Surface research',['mercury','europa','titan','enceladus','pluto']],
@@ -529,6 +552,8 @@ function help(){
  sheet('Field guide','Controls & science');
  p('Drag the scene to look around. Use WASD or arrow keys to move, Shift to run and Space to jump outside. E operates the nearest control. Press M for the map or L for your mission log. Escape closes a panel or exits.');
  p('On touch screens, drag the left stick to move and swipe the landscape to look around. Tap a marker to travel or interact.');
+ row('Board Kestrel','Return to the ship and depart',()=>{close();$('shipButton').click()});
+ row('Mission archive','Review samples from all destinations',voyage.manifest,'book');
  row('Navigate','Locate equipment and facilities',navigation,'map');
  row('Mission log','Objectives, measurements and sources',journal,'book');
  row('Exploration and survival','Change your training settings',rules,'wave');
@@ -677,16 +702,16 @@ function assistant(){
  input.placeholder='Ask about '+w.name+'…';input.maxLength=500;input.required=true;
  input.setAttribute('aria-label','Question');submit.setAttribute('aria-label','Ask SpaceMind');
  form.onsubmit=e=>{e.preventDefault();ask(input.value.trim())};
- const status=survival?'Suit oxygen '+Math.ceil(state.oxygen)+'%, power '+Math.ceil(state.charge)+'%, training exposure '+Math.round(state.dose)+'%.'+(state.failure?' Power fault detected.':''):'Explore mode has unlimited oxygen and power.';
+ const status=voyage.active()?voyage.status():survival?'Suit oxygen '+Math.ceil(state.oxygen)+'%, power '+Math.ceil(state.charge)+'%, training exposure '+Math.round(state.dose)+'%.'+(state.failure?' Power fault detected.':''):'Explore mode has unlimited oxygen and power.';
  const context=[w.zone,site.name,mode?profile(id,progress).map(pair=>pair.join(' ')).join(', '):'',w.brief,status,'Next objective: '+(next()?.[1]||'none'),state.notes[0]?.text].join(' ');
  if(pending){input.disabled=submit.disabled=true;p('Checking research sources…')}
  for(const item of history){
   node('strong',item.q);node('p',item.answer,'answer');
   for(const [i,c] of (item.citations||[]).entries())link('['+(i+1)+'] '+(c.source_file||c.title||'Source'),c.url);
-  if(item.move&&!mode)row('Locate '+spots[item.move].label,'',()=>approach(item.move),'pin');
+  if(item.move&&!mode&&!voyage.active())row('Locate '+spots[item.move].label,'',()=>approach(item.move),'pin');
   if(item.label)node('p',[item.label,...(item.warnings||[])].join(' '),'foot');
  }
- const suggestions=['What should I do next?',mode?'Read my instruments':'Check my suit',orb?'Explain this observation':'Analyze my sample'];
+ const suggestions=voyage.active()?['What should I do next?','Check flight status']:['What should I do next?',mode?'Read my instruments':'Check my suit',orb?'Explain this observation':'Analyze my sample'];
  const question={moon:'What evidence did LCROSS find for lunar ice?',mars:'How does MOXIE make oxygen?',jupiter:'Can we land on Jupiter?',europa:'What evidence supports an ocean beneath Europa’s ice?'}[key];
  if(question&&host)suggestions.splice(1,0,question);
  if(!pending)for(const q of suggestions)row(q,'',()=>ask(q),'sound');
@@ -696,7 +721,9 @@ function assistant(){
   if(!q||pending)return;
   let result;
   const field=(answer,move)=>({answer,move,label:'Mission guidance · simulation'});
-  if(/what (should i do|is) next|next (step|task|objective)|what now/i.test(q))result=mode?field('Watch the instrument readings until the feed ends. Tap the progress indicator to adjust the simulation speed.'):next()?field((next()[0]==='sample'?w.brief:next()[1]+'.')+' '+(survival?'Set a waypoint for ':'Select ')+spots[next()[0]].label+' to continue.',next()[0]):field('Survey complete. Your results are in the mission log.');
+  if(voyage.active()&&/flight status|fuel|telemetry|my instruments/i.test(q))result=field(status);
+  else if(voyage.active()&&/what (should i do|is) next|next (step|task|objective)|what now|how (?:do i|to) (?:fly|land|dock|take off)/i.test(q))result=field(voyage.instructions());
+  else if(/what (should i do|is) next|next (step|task|objective)|what now/i.test(q))result=mode?field('Watch the instrument readings until the feed ends. Tap the progress indicator to adjust the simulation speed.'):next()?field((next()[0]==='sample'?w.brief:next()[1]+'.')+' '+(survival?'Set a waypoint for ':'Select ')+spots[next()[0]].label+' to continue.',next()[0]):field('Survey complete. Your results are in the mission log.');
   else if(/(my suit|my (oxygen|power)|suit status|resources|how much oxygen|check status)/i.test(q))result=field(status,state.failure?(orb?'repair':'power'):survival&&state.oxygen<25?(orb?'airlock':'oxygen'):null);
   else if(mode&&/instrument|telemetry|my reading/i.test(q))result=field(profile(id,progress).map(r=>r.join(' ')).join(' · ')+'. '+w.scan);
   else if(!orb&&/my (rock|core|sample)|analy[sz]e (the )?sample/i.test(q))result=done('lab')?field(labNote):done('sample')?field(w.scan+' Use the sample bench to finish the analysis.','lab'):field(w.brief,'sample');

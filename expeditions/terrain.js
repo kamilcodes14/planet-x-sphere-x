@@ -1,6 +1,7 @@
 // Expedition surfaces. Coordinates in metres, +X east, +Y zenith and −Z north.
 // Public source records, projections and interpretation limits in TERRAIN.md.
 function makeTerrain(env){
+ if(env.id==="earth"||env.id==="venus")return makeCoastalTerrain(env);
  const {scene,camera,renderer,id,site={},lights,low}=env;
  const T=THREE,V=T.Vector3,TAU=Math.PI*2,rad=TAU/360,AU=149597870.7;
  const moon=id==='moon',mars=id==='mars',mercury=id==='mercury',titan=id==='titan';
@@ -213,7 +214,7 @@ function makeTerrain(env){
   // buildings and arrays. The directional shadow map supplies sun shadows.
   if(Math.abs(x)<27&&Math.abs(z)<25){
    const obscured=(cx,cz,w,d)=>1-smooth(0,2.8,Math.hypot(Math.max(0,Math.abs(x-cx)-w),Math.max(0,Math.abs(z-cz)-d)));
-   a*=1-.76*Math.max(obscured(0,-4,13,3),obscured(0,-5,3.6,8),obscured(14,5,5,1),obscured(-15,.1,1.3,1.3),obscured(18.9,-15.8,2.9,3));
+   a*=1-.76*Math.max(obscured(0,-4,13,3),obscured(0,-5,3.6,8),obscured(14,5,5,1),obscured(-15,.1,1.3,1.3),obscured(env.pad?.x??14,env.pad?.z??21,4,4));
   }
   colors[i*3]=a*(1+warm);colors[i*3+1]=a;colors[i*3+2]=a*(1-warm);
   if(ix<2*half&&iz<2*half){

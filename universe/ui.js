@@ -87,6 +87,7 @@ function panel(id){
 function refresh(){
  const o=fly.target,travel=fly.travel,active=travel||auto;
  $('title').textContent=o.name;
+ $('expedition').textContent=o.type==='lens'||o.type==='star'||o.id==='sun'?'Start flyby ↗':'Enter orbit ↗';
  $('expedition').hidden=!(o.type==='star'||o.type==='lens'||(o.type==='world'&&!o.hypothetical));
  document.title=o.name+' · Planet X';
  $('eyebrow').textContent=travel?(paused?'Flight paused':'Approaching'):fly.free?'Free flight':o.group;
