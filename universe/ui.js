@@ -87,8 +87,8 @@ function panel(id){
 function refresh(){
  const o=fly.target,travel=fly.travel,active=travel||auto;
  $('title').textContent=o.name;
- $('expedition').textContent=o.type==='lens'||o.type==='star'||o.id==='sun'?'Start flyby ↗':'Enter orbit ↗';
- $('expedition').hidden=!(o.type==='star'||o.type==='lens'||(o.type==='world'&&!o.hypothetical));
+ $('expedition').textContent=o.type==='lens'||o.type==='star'||o.id==='sun'?'Start flyby ↗':['moon','earth','mars','mercury','pluto','europa','titan','enceladus'].includes(o.id)?'Land now ↗':o.id==='venus'?'Deploy probe ↗':'Dock now ↗';
+ $('expedition').hidden=!(o.type==='star'||o.type==='lens'||o.type==='world');
  document.title=o.name+' · Planet X';
  $('eyebrow').textContent=travel?(paused?'Flight paused':'Approaching'):fly.free?'Free flight':o.group;
  $('meta').textContent=(categories[o.id]||o.number)+'  ·  '+descriptor(o);
@@ -147,14 +147,17 @@ function updateLabels(){
   shown.push({x,y});
  }
 }
-function visit(id,view='orbit',guided=false,instant=false){
+let arrivalTarget=null;
+function visit(id,view='orbit',guided=false,instant=false,arrive=true){
  const o=Object.hasOwn(objects,id)?objects[id]:objects.earth;
+ arrivalTarget=arrive&&!instant&&!guided&&view==='orbit'&&o.type==='world'&&o.id!=='sun'&&Object.hasOwn(objects,id)?o:null;
  auto=guided;paused=false;dwell=0;dirty=true;held.clear();panel();
  cosmos.prepare(o);fly.move(o,view,instant||(!guided&&motion.matches));
  if(location.hash!=='#'+o.id)history.replaceState(null,'','#'+o.id);
  refresh();
 }
 function manual(){
+ arrivalTarget=null;
  if(fly.travel){
   fly.travel=null;
   // Preserve orientation and position when taking manual control mid-flight.
@@ -166,7 +169,7 @@ function manual(){
  dirty=true;
 }
 function freeFlight(){
- if(fly.free){visit(fly.target.id);return}
+ if(fly.free){visit(fly.target.id,'orbit',false,false,false);return}
  if(fly.target.type==='cloud'){visit(fly.target.id,'inside');return}
  manual();fly.free=true;refresh();
 }
@@ -190,10 +193,10 @@ $('detail').onclick=()=>panel('facts');
 $('query').oninput=library;
 $('query').onkeydown=e=>{if(e.key==='Enter')$('choices').querySelector('button')?.click()};
 for(const b of document.querySelectorAll('.close'))b.onclick=()=>panel();
-for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>visit(fly.target.id,b.dataset.view);
+for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>visit(fly.target.id,b.dataset.view,false,false,false);
 $('names').onclick=()=>{showNames=!showNames;$('names').setAttribute('aria-pressed',showNames);dirty=true};
 $('journey').onclick=play;$('free').onclick=freeFlight;
-$('center').onclick=()=>visit(fly.target.id);
+$('center').onclick=()=>visit(fly.target.id,'orbit',false,false,false);
 $('prev').onclick=()=>jump(-1);$('next').onclick=()=>jump(1);
 $('screen').hidden=!document.fullscreenEnabled;
 $('screen').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
@@ -224,7 +227,7 @@ window.addEventListener('keydown',e=>{
  if(e.code==='Escape'){
   if(document.querySelector('.panel:not([hidden])')){e.preventDefault();panel()}
   else if(fly.travel||auto){e.preventDefault();manual()}
-  else if(fly.free){e.preventDefault();visit(fly.target.id)}
+  else if(fly.free){e.preventDefault();visit(fly.target.id,'orbit',false,false,false)}
   return;
  }
  if(e.target.tagName==='INPUT')return;
@@ -256,6 +259,9 @@ function loop(t){
  if(!paused&&(fly.travel||Math.abs(fly.zoom)>.00001)){
   fly.step(dt);dirty=true;
   if(inTransit&&!fly.travel){refresh();dwell=2.7}
+ }
+ if(arrivalTarget&&!fly.travel&&!paused&&fly.target===arrivalTarget){
+  arrivalTarget=null;$('expedition').click();return
  }
  if(auto&&!paused&&!fly.travel){
   dwell-=dt;

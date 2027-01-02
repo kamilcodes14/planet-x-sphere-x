@@ -1,12 +1,12 @@
 #voyage{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 12px #01050a}
-body.flying :is(#intro,#actions,#readings,#markers,#jumpControls,#mode,#cross,#shipButton,#classic){display:none}
+body.flying :is(#intro,#actions,#readings,#markers,#jumpControls,#mode,#cross,#personView,#shipButton,#classic){display:none}
 body.flying #keys{font-size:12px;color:#d7e0ed}
 body.flying footer{width:auto}
 body.flying #dock{grid-column:1/-1}
 body.flying #shading{background:linear-gradient(180deg,#030813ad,transparent 23%,transparent 53%,#04080d63 71%,#03070df5 97%)}
 body.flying #notice{top:23%}
-#shipButton,#vTools button,#vActions button,#vBurn{background:#09111cba;color:#f5f7fc;border:var(--br);border-radius:32px;backdrop-filter:blur(15px);gap:8px;padding:0 16px;height:40px;font-weight:550;font-size:13px}
-#vTools button:hover,#shipButton:hover,#vActions button:hover{border-color:var(--gold);color:var(--gold)}
+#personView,#shipButton,#vTools button,#vActions button,#vBurn{background:#09111cba;color:#f5f7fc;border:var(--br);border-radius:32px;backdrop-filter:blur(15px);gap:8px;padding:0 16px;height:40px;font-weight:550;font-size:13px}
+#vTools button:hover,#personView:hover,#shipButton:hover,#vActions button:hover{border-color:var(--gold);color:var(--gold)}
 #shipButton{color:var(--gold)}
 #vTelemetry,#vTools,#vCaption{position:absolute}
 #vTools,#vTelemetry{top:calc(max(2.9vh,16px) + 68px + env(safe-area-inset-top))}

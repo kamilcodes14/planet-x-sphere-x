@@ -400,6 +400,7 @@ window.pxLiterature=literature;
 // Same-origin field viewer. Only expose the question interface. Credentials
 // and chat state stay in the parent and never cross the frame boundary.
 window.pxFieldAsk=async function(key,question,summary){
+ if(key==='planetx')return {label:'Hypothetical planet',answer:'Planet X is a proposed distant planet. Its existence is unconfirmed. The globe, station and survey spectra here are imaginary [1].',citations:[ref('NASA · Hypothetical Planet X','https://science.nasa.gov/solar-system/planet-x/')],warnings:[]};
  const t=window.pxTarget(key);
  if(!t?.d||!question.trim())throw Error('Unknown target');
  const q=question.trim().slice(0,500);

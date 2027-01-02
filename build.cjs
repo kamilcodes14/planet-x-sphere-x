@@ -20,7 +20,11 @@ change('bu.t.value=elapsed*10;', 'window.pxTail=(v)=>{hion.pt.visible=hdust.pt.v
 change('const vis=showLab&&_v.z','const vis=showLab&&o.visible&&_v.z');
 change('const vis=showLab&&dist','const vis=showLab&&o.visible&&dist');
 change('intersectObjects(selectables,true)','intersectObjects(selectables.filter(o=>o.visible),true)');
-change(/document.querySelectorAll\('\[data-body\]'\).+?\n/,"document.querySelectorAll('[data-body]').forEach(b=>b.addEventListener('click',()=>focus(b.dataset.body)));\n");
+change(/document.querySelectorAll\('\[data-body\]'\).+?\n/,"document.querySelectorAll('[data-body]').forEach(b=>b.addEventListener('click',()=>focus(b.dataset.body,true)));\n");
+change('focus(obj.name);','focus(obj.name,true);');
+// Keep the original close-up controls available beside the crewed arrival.
+change("'EXPLORE SURFACE'","'CLASSIC MARS VIEW'");
+change("'EXIT LANDING VIEW':'ENTER LANDING VIEW'","'EXIT CLOSE-UP':'CLOSE-UP VIEW'");
 const samples=Object.fromEntries(fs.readdirSync('states').map(f=>[f.split('.')[0],JSON.parse(read('states/'+f))]));
 for(const [k,d] of Object.entries(require('./catalog.json')))if(d.g==='Mission')samples[d.id]=JSON.parse(read('missions/'+k+'.json'));
 change(/craft\.position\.set\(e\.x[^\n]+?craft\.rotation\.y=-t\*9;/,'');

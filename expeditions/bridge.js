@@ -2,6 +2,9 @@
 // the date, camera, research history and anonymous SpaceMind session.
 (()=>{
  const keys=new Set(['moon','mars','jupiter','earth','venus','saturn','mercury','uranus','neptune','pluto','europa','enceladus','titan','sun','blackhole','hip32349','hip71683','hip91262','betelgeuse']);
+ keys.add('planetx');
+ for(const [key,record] of Object.entries(catalogue))if(record.g==='Exoplanet')keys.add(key);
+ const arrive=k=>keys.has(k)&&!['sun','hip32349','hip71683','hip91262','betelgeuse','blackhole'].includes(k);
  const route=()=>location.hash.slice(1).match(/^expedition-([a-z0-9]+)$/)?.[1];
  function openField(key){
   if(!keys.has(key))key='moon';
@@ -19,8 +22,11 @@
  ui('pxExpedition').onclick=jump;
  ui('pxVisit').onclick=jump;
  const selectFocus=focus;
- focus=function(k){
+ // Only explicit destination choices start an arrival. Returning to a
+ // target or browsing data from a tour should preserve the orbital view.
+ focus=function(k,visit=false){
   selectFocus(k);ui('pxVisit').hidden=!keys.has(k);
+  if(visit&&arrive(k)&&!flightRoom.open)openField(k);
  };
  let legacy=false;
  for(const b of document.querySelectorAll('[data-lander]'))b.addEventListener('click',e=>{

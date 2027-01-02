@@ -17,6 +17,11 @@ function makeVoyage(env,ui){
  let terrain=land,exterior=scene,interior,yaw=0,pitch=0,selected='',parked=false,moored=false,manual=false,logTimer=-1,arrival='',ascendFuel=100;
  let state=pilot.state,anchor=pad.clone(),returnHeight=0;
  const cityWalls=[];
+ const countdown=3.8;
+ let autoStart=false,autoExit=false,briefing=false;
+ function hold(){
+  autoStart=briefing=false;close();refresh()
+ }
  const steps={orbit:'Orbital approach',entry:'Approach burn',descent:'Final descent',landed:'Touchdown',ascent:'Ascent',depart:'Orbital insertion',docking:'Rendezvous',flyby:'Instrument pass',cabin:'Inside Kestrel',eva:'Surface traverse',abort:'Return to safety'};
  const active=()=>phase!=='field',moving=()=>['entry','descent','ascent','depart','docking','flyby','abort'].includes(phase);
  const inSpace=()=>['orbit','entry','depart','flyby','docking'].includes(phase)||phase==='cabin'&&!parked;
@@ -49,6 +54,7 @@ function makeVoyage(env,ui){
   return interior;
  }
  function set(key){
+  autoStart=autoExit=briefing=false;
   phase=key;clock=0;$('stage').style.opacity='1';held.clear();rot=tilt=0;zoom=1;burn=false;
   document.body.classList.toggle('flying',active());show('voyage',active());
   show('shipButton',!active());$('vMain').disabled=false;$('keys').innerHTML=active()?'Drag to look · C camera · M controls':keysLabel;
@@ -75,7 +81,9 @@ function makeVoyage(env,ui){
   parked=true;manual=false;view='external';
   arrival=(skip?'Skipped approach':'Landing speed')+' · '+Math.abs(state.v).toFixed(1)+' m/s';state.v=0;
   record.flights++;remember(arrival);
-  set('landed');if(skip){clock=3;refresh()}
+  set('landed');autoExit=!skip&&!robot;
+  if(skip)clock=11;
+  refresh()
  }
  function board(where){
   if(robot&&parked)return returnProbe();
@@ -88,7 +96,7 @@ function makeVoyage(env,ui){
  function enterField(){
   close();
   if(parked&&aux){
-   person.set(anchor.x,1.64,anchor.z+8.8);yaw=0;pitch=.12;view='external';set('eva');return
+   person.set(anchor.x,1.64,anchor.z+(camera.aspect<.9?14.45:12.4));yaw=0;pitch=.015;view='external';set('eva');return
   }
   if(parked){
    exterior.add(ship.root);ship.root.visible=true;ship.root.position.copy(anchor);ship.root.rotation.set(0,0,0);
@@ -134,6 +142,7 @@ function makeVoyage(env,ui){
   refresh()
  }
  function cameraMode(){
+  if(briefing){briefing=false;refresh();return}
   if(phase==='cabin')return board('pilot');
   view=view==='external'?'pilot':'external';rot=tilt=0;zoom=1;refresh();
  }
@@ -165,9 +174,10 @@ function makeVoyage(env,ui){
     if(!robot)row('Manual landing','Take control at final approach',()=>start(false));
     if(aux)row('Dock with '+w.zone,'Explore the station and start its original instrument mission',()=>{close();set('docking')});
    }else{
-    p(stellar?'Pass the target at a distance with remote instruments, then dock with your observatory.':'Approach the station, match its velocity and dock. Deploy a robotic probe from the observation deck.');
+    p(id==='remote'?w.brief:stellar?'Pass the target at a distance with remote instruments, then dock with your observatory.':'Approach the station, match its velocity and dock. Deploy a robotic probe from the observation deck.');
     primary(stellar?'Start flyby':'Begin docking',()=>start());
    }
+   if(autoStart)row('Hold orbit','Pause automatic arrival and explore the ship',hold);
    row('Skip approach',ground?port:w.zone,skip);
    row('Walk inside Kestrel','Flight deck, sample lab, crew quarters and hatch',()=>board());
   }else if(moving()){
@@ -191,6 +201,7 @@ function makeVoyage(env,ui){
  }
  function guide(){
   sheet('Flight guide','Kestrel 01 · Simulation');
+  p('Planet arrivals start automatically. Hold orbit pauses the countdown. After touchdown, watch the crew disembark or choose Join crew. On a base expedition, use V to switch between follow and helmet views outside.');
   p('Drag to orbit the ship or look around the cabin. Press C to switch views, M for the flight plan and E to use the primary action. Use WASD or the touch stick to walk.');
   p('In manual descent, hold Space or Hold thrust to slow down. WASD and the touch stick control horizontal motion. Stay within 1.8 m of the pad centre. Touch down below 2.4 m/s vertically and 1.25 m/s horizontally. Restore guidance early if you drift.');
   p('The opening views, high-altitude entry, ascent, docking and flybys are time-compressed animations. The final landing exercise integrates local gravity, steering, thrust and approximate drag. The fuel gauge represents a limited manoeuvre budget. Each new approach and ascent starts with a fresh stage.');
@@ -209,7 +220,7 @@ function makeVoyage(env,ui){
  function leaveCabin(){
   view='external';close();
   if(moored)return enterField();
-  if(parked){set('landed');clock=3}else set('orbit');
+  if(parked){set('landed');clock=12;refresh()}else set('orbit');
  }
  function consoleAction(){
   if(selected==='lab')return manifest();
@@ -243,18 +254,20 @@ function makeVoyage(env,ui){
   primary('Return to orbiter',()=>{close();returnProbe()});row('Back to probe camera','',close);
  }
  function sideAction(){
-  if(phase==='orbit')return board();
+  if(phase==='orbit')return autoStart?hold():board();
   if(phase==='cabin')return menu();
   if(phase==='landed')return robot?returnProbe():board('pilot');
   if(phase==='eva')return launch();
   abort();
  }
  function instructions(){
+  if(autoStart)return (robot?'The probe will descend automatically. The crew stays in orbit.':ground?'The lander will descend automatically. Watch the ramp open, then join the crew.':'The ship will dock automatically. '+(id==='remote'?w.brief:'Look for the crew on the observation deck.'))+' Choose Hold orbit to stay aboard.';
+  if(phase==='orbit'&&id==='remote')return w.brief;
   if(phase==='orbit')return ground?(robot?'Deploy the robotic probe. The crew stays in orbit.':'Begin descent to '+port+'. Open Flight plan to fly manually or change destinations.'):stellar?'Start a remote observation pass and dock with the observatory.':'Match speed with the orbital station and dock. A robotic probe can travel below the clouds.';
   if(phase==='descent')return robot?'Monitoring the pressure vessel. The lower atmosphere slows its descent.':manual?'Hold thrust to brake. Steer with WASD or the stick. Centre the dot and slow below 2.4 m/s.':'Guidance is holding the pad centre. Gear extends below 94 m. Watch vertical speed at touchdown.';
   if(phase==='entry')return 'Approach in progress. '+(manual?'Prepare to brake with Space or Hold thrust.':'Guidance will take over for final descent.');
   if(phase==='cabin')return 'Walk with WASD or the stick. Drag to look around. Select Rooms for quick access.';
-  if(phase==='landed')return robot?'Read and transmit the surface measurements.':'Disembark or board the ship and open the flight deck to launch again.';
+  if(phase==='landed')return robot?'Read and transmit the surface measurements.':'Choose Join crew to explore the surface or board the ship and open the flight deck to launch again.';
   return steps[phase]+' · '+w.name;
  }
 
@@ -266,8 +279,12 @@ function makeVoyage(env,ui){
    detail=stellar?'Remote observation':'In orbit';
    eyebrow=ground?(robot?'Robotic descent':port):w.zone;
    primaryLabel=ground?(robot?'Deploy probe':'Begin descent'):stellar?'Start flyby':'Dock at station';
-   sideLabel='Board ship';
+   sideLabel=autoStart?'Hold orbit':'Board ship';
    caption=ground?(robot?'Remote probe · Crew remains aboard':w.name==='Mars'?'Jezero to the polar cap · 5 landing sites':'Kestrel 01 · '+(pilot.hot?'Atmospheric entry':'Powered landing')):stellar?'Remote sensing · Observatory rendezvous':'Orbital rendezvous · Remote instruments';
+   if(autoStart){
+    const action=robot?'Probe release':ground?'Automatic descent':'Automatic docking';
+    caption=action+' in '+Math.max(1,Math.ceil(countdown-clock))+' s · '+(robot?'Crew stays in orbit':id==='remote'?(key==='planetx'?'Hypothetical world':'Artist impression'):ground?port:'Crew transfer');
+   }
    if(ground)rows=[['Orbit',pilot.orbitKm+' km'],['Gravity',pilot.g+' m/s²'],['Fuel','100%']];
   }else if(aboard){
    title=vehicle().spots[selected]?.label||'Kestrel 01';
@@ -279,15 +296,15 @@ function makeVoyage(env,ui){
    primaryLabel='Board ship';sideLabel='Lift off';
    rows=[['To ship',Math.round(Math.hypot(person.x,person.z))+' m'],['Gravity','9.81 m/s²'],['Air','Breathable']];
   }else if(phase==='landed'){
-   title=robot?'Signal acquired':'Touchdown';eyebrow=port;detail=robot?'Uncrewed probe':clock<2?'Ramp deploying':'Ramp open';
-   caption=robot?'Surface link · Simulated telemetry':w.name+' · '+arrival;
-   primaryLabel=robot?'Read sensors':'Disembark';sideLabel=robot?'End feed':'Board ship';
+   title=robot?'Signal acquired':'Touchdown';eyebrow=port;detail=robot?'Uncrewed probe':clock<2?'Ramp deploying':clock<6?'Crew descending':'Crew on surface';
+   caption=robot?'Surface link · Simulated telemetry':autoExit&&clock>6?'Joining the crew in '+Math.max(1,Math.ceil(11.7-clock))+' s':w.name+' · '+arrival;
+   primaryLabel=robot?'Read sensors':'Join crew';sideLabel=robot?'End feed':'Board ship';
    if(robot)rows=[['Pressure','92 bar'],['Temp','737 K'],['Signal','Online']];
   }else{
    title=docking?'Docking':phase==='entry'?(pilot.hot?'Atmospheric entry':'Deorbit burn'):phase==='descent'?(m.chute>.1?'Parachute descent':robot?'Probe descent':'Final approach'):a;
    primaryLabel=['ascent','depart','abort'].includes(phase)?'Return to orbit':docking||phase==='flyby'?'Skip to station':robot?'Skip to surface':manual?'Autopilot':'Take control';
    sideLabel=['ascent','depart','abort'].includes(phase)?'':'Abort';
-   caption=phase==='descent'?(robot?'Dense atmospheric braking':manual?'Hold thrust to brake · WASD to steer':m.gear===1?'Gear locked · Automatic landing':'Autopilot · Tracking pad centre'):phase==='entry'?(manual?'Manual control at final approach':'Automatic landing · Time compressed'):docking?'Velocity matching · Time compressed':phase==='flyby'?'Shielded instruments online · Simulated pass':'Trajectory compressed · Returning to orbit';
+   caption=docking&&id==='remote'?(key==='planetx'?'Hypothetical planet · Simulated mission':'Artist impression · Simulated mission'):phase==='descent'?(robot?'Dense atmospheric braking':manual?'Hold thrust to brake · WASD to steer':m.gear===1?'Gear locked · Automatic landing':'Autopilot · Tracking pad centre'):phase==='entry'?(manual?'Manual control at final approach':'Automatic landing · Time compressed'):docking?'Velocity matching · Time compressed':phase==='flyby'?'Shielded instruments online · Simulated pass':'Trajectory compressed · Returning to orbit';
    if(phase==='descent'||phase==='ascent'||phase==='abort'){
     rows=[['Altitude',m.h.toFixed(m.h<10?1:0)+' m'],['Vertical',m.v.toFixed(1)+' m/s'],[robot?'Probe':'Fuel',robot?'Live':Math.floor(m.fuel)+'%']];
     detail=robot?'Remote feed':manual?'Manual descent':'Guidance online';
@@ -313,7 +330,7 @@ function makeVoyage(env,ui){
   }
   show('stick',manualLand||phase==='cabin'||phase==='eva');
   show('vView',phase!=='eva'&&phase!=='cabin');
-  $('vView').querySelector('span').textContent=seat()?'Exterior':robot&&phase!=='orbit'?'Probe camera':'Cockpit';
+  $('vView').querySelector('span').textContent=seat()||briefing?'Exterior':robot&&phase!=='orbit'?'Probe camera':'Cockpit';
   show('vBurn',manualLand);show('vGuidance',manualLand);
   if(manualLand){
    $('vGuidance').querySelector('i').style.transform='translate('+state.x*5+'px,'+state.z*5+'px)';
@@ -349,6 +366,8 @@ function makeVoyage(env,ui){
   if(manual)dt=Math.min(dt,.14);
   if(fault)return failure();
   clock+=dt*rate;time+=dt;
+  if(autoStart&&clock>=countdown){start();rate=2;refresh();return}
+  if(autoExit&&clock>=11.7){enterField();return}
   if(phase==='entry'&&clock>=6){state.manual=manual;if(manual)rate=1;set('descent')}
   else if(phase==='descent'){
    pilot.advance(dt*rate,{x:dx,z:dz,burn:burn||held.has('Space')});
@@ -367,7 +386,8 @@ function makeVoyage(env,ui){
  }
  function draw(dt){
   if(!active())return;
-  const cosmic=inSpace(),inside=seat(),cabin=phase==='cabin',walkout=phase==='eva';
+  env.people.hide();
+  const cosmic=inSpace(),inside=seat()||briefing,cabin=phase==='cabin',walkout=phase==='eva';
   const isRobot=robot&&!['orbit','cabin','docking'].includes(phase);
   const body=isRobot?probe:ship,root=body.root;
   if(probe)probe.root.visible=false;ship.root.visible=false;
@@ -388,6 +408,9 @@ function makeVoyage(env,ui){
   root.rotation.set(orbiting?.035*Math.cos(time*.38):0,0,orbiting?.08*Math.sin(time*.28):0);
   dock.visible=docking;dock.position.set(0,3.85,-4.35-144*(1-smooth(clock/10)));
   const target=root.position.clone();target.y+=isRobot?1.6:3.8;
+  const lead=!robot&&(phase==='landed'||walkout)&&env.people.exit(layer,anchor,walkout?12:clock,time,terrain.height);
+  const closeUp=lead&&!walkout&&!inside?smooth((clock-1.85)/2.4):0;
+  if(closeUp)target.lerp(lead.clone().add(new V(-(camera.aspect<.92?1.48:.84)*smooth((clock-6)/3),1.12,0)),closeUp);
   const cam=camera,dist=cam.aspect<.92?1.32:1;
   const wideFrame=orbiting?1:entry?1-smooth(u*2.5):0;
   if(wideFrame&&!inside&&cam.aspect>.91)cam.setViewOffset(innerWidth,innerHeight,-innerWidth*.137*wideFrame,0,innerWidth,innerHeight);
@@ -400,8 +423,8 @@ function makeVoyage(env,ui){
   }else{
    const pose=orbiting?-2.51+.17*Math.sin(time*.21):docking?.58:pass?-1.2+2.4*sat(clock/10):phase==='landed'?.55+.27*Math.sin(clock*.37):entry?-2.5-u*1.45:ascending?.55+smooth(alt/145)*1.8:aux?-.86+.48*Math.sin(clock*.26):.55+1.8*smooth(alt/182);
    const elevation=orbiting?.13:phase==='landed'?.055:cosmic?.16:THREE.MathUtils.lerp(.095,.7,smooth(alt/100));
-   const angle=rot+pose,vertical=T.MathUtils.clamp(elevation+tilt,-1.27,1.38);
-   const distance=dist*zoom*((isRobot?6.4:14.8)+chute*(isRobot?9:17)+(phase==='depart'?clock*7:0));
+   const angle=rot+THREE.MathUtils.lerp(pose,.22,closeUp),vertical=T.MathUtils.clamp(elevation+tilt,-1.27,1.38);
+   const distance=dist*zoom*(1-(cam.aspect<.92?.706:.735)*closeUp)*((isRobot?6.4:14.8)+chute*(isRobot?9:17)+(phase==='depart'?clock*7:0));
    target.y+=chute*(isRobot?2:5.2);
    cam.position.set(Math.sin(angle)*Math.cos(vertical),Math.sin(vertical),Math.cos(angle)*Math.cos(vertical)).multiplyScalar(distance).add(target);
    if(!cosmic)cam.position.y=Math.max(cam.position.y,terrain.height(cam.position.x,cam.position.z)+1.45);
@@ -421,6 +444,8 @@ function makeVoyage(env,ui){
    eye.fov=cam.aspect<.93?76:65;eye.aspect=cam.aspect;eye.updateProjectionMatrix();
    eye.position.copy(cabin?person:new V(deck.pilot[0],1.64,deck.pilot[1]));
    eye.rotation.set(cabin?pitch:0,cabin?yaw:0,0,'YXZ');
+   if(briefing){eye.position.set(0,1.55,1.84);eye.rotation.x=-.14}
+   if(cabin||briefing)env.people.cabin(bridge,eye,time,briefing);
    deck.update(time,dt,{name:w.name,phase:steps[phase],alt:cosmic?(phase==='orbit'||cabin)&&!moored&&pilot.orbitKm?pilot.orbitKm*1000:null:alt,velocity:cosmic?null:state.v,fuel:state.fuel,samples:count()});
    renderer.autoClear=false;renderer.clearDepth();renderer.render(bridge,eye);renderer.autoClear=true;
   }
@@ -439,6 +464,7 @@ function makeVoyage(env,ui){
  addEventListener('blur',()=>burn=false);
  $('stage').addEventListener('wheel',e=>{if(active()&&!seat())zoom=T.MathUtils.clamp(zoom*Math.exp(.0007*e.deltaY),.75,2.6)},{passive:true});
  function drag(dx,dy){
+  briefing=autoExit=false;
   if(phase==='cabin'||phase==='eva'){yaw-=dx*.0046;pitch=T.MathUtils.clamp(pitch-dy*.0045,-1.35,1.36)}
   else{rot-=dx*.005;tilt=T.MathUtils.clamp(tilt+(seat()?-1:1)*dy*.004,-1.05,1.12)}
  }
@@ -452,6 +478,8 @@ function makeVoyage(env,ui){
   else board('hatch')
  }
  set('orbit');
+ autoStart=briefing=!stellar;
+ refresh();
  return {active,advance,draw,collect,board:fieldShip,manifest,guide,menu,drag,keypress,moving,instructions,
   status:()=>steps[phase]+' · '+(robot&&!inSpace()?'Remote probe':Math.round(state.fuel)+'% fuel')+' · '+(inSpace()?w.name:Math.round(state.h)+' m above pad · '+state.v.toFixed(1)+' m/s vertical')+' · '+count()+' survey sites',
   rescue:()=>rescue('Flight interrupted')};

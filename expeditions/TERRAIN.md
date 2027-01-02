@@ -49,3 +49,11 @@ The automatic and manual terminal descent exercises use local metres, constant g
 - The [Venus](https://science.nasa.gov/venus/venus-facts/) flight releases a one-way robotic probe. After the high-altitude chute sequence, a drag-limited fall ends in a crushable landing ring. The 737 K and 92 bar readings are representative conditions. The landscape near the Venera 13 site is a reconstruction.
 - Jupiter, Saturn, Uranus and Neptune use remote instruments from orbital platforms. Stellar and black hole flybys are conceptual remote observations. The renderer does not evaluate radiation shielding, spacecraft survival or interstellar travel times.
 - The archive stores completed observations by site and the last 60 events in this browser on this preview domain. The virtual samples are records. No real material is transported.
+
+## Flight crew and arrival cameras
+
+Direct planet selections from the catalogue, discovery list or 3D flight start an arrival. The guided tour and manual flight controls keep their own cameras. **Hold orbit** stops the countdown. **Skip** takes you to the landing site or observatory. At a base you can select a crew member to locate an objective. **V** or the Helmet and Follow buttons change the outdoor walking camera.
+
+The astronauts and station staff are fictional. Their movements are animated for the scale of the ramp and buildings. They do not simulate gait in reduced gravity, human radiation tolerance or the feasibility of a human mission. Walking on orbital decks assumes a fictional means of holding the crew to the floor. There are no established crewed bases on these other worlds.
+
+Exoplanet visits use the discovery data in the observatory catalogue. Planet images are artistic interpretations, and the visible-light instrument exercise uses synthetic data. The appearance and spectra do not establish the presence of land, oceans or an atmosphere. See the [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/) for measured parameters. The separate [Planet X](https://science.nasa.gov/solar-system/planet-x/) destination is hypothetical.

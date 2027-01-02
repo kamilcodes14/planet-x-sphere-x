@@ -2,7 +2,7 @@
 // metres. Mission timers and values below are training scenarios.
 (()=>{
 const $=id=>document.getElementById(id),show=(id,v)=>$(id).hidden=!v;
-const {worlds,sites,profile,temp,siteOf}=FieldScience;
+const {sites,profile,temp,siteOf}=FieldScience,worlds={...FieldScience.worlds,...RemoteWorlds};
 const [hash,region]=location.hash.slice(1).split('/');
 const key=Object.hasOwn(worlds,hash)?hash:'moon',w=worlds[key],orb=w.orbital;
 const id=w.kind||key,site=siteOf(w,key==='moon'?'shackleton':key==='mars'&&(!Object.hasOwn(sites,region)||region==='shackleton')?'jezero':key==='mars'?region:key);
@@ -74,6 +74,7 @@ function init(){
  sun.shadow.bias=-.00009;sun.shadow.normalBias=.026;
  scene.add(sun,hemi,sun.target);resize();addEventListener('resize',resize);
  env={scene,camera,renderer,id,site,utc,low,pad:new V(14,.154,21),lights:{sun,hemi},addSpot,block,height:()=>0};
+ env.people=makePeople(env);
  if(orb){base=makeOrbital(env)}
  else{
   land=makeTerrain(env);env.height=land.height;
@@ -193,7 +194,7 @@ function values(rows){
  v.replaceChildren(...rows.map(([k,x])=>{const el=document.createElement('div');const a=document.createElement('b'),b=document.createElement('span');a.textContent=x;b.textContent=k;el.append(a,b);return el}));
 }
 const actions={hatch:'Suit up & exit',probe:'Deploy probe',scan:'Scan spectrum',shield:'Raise shield',airlock:'Enter base',antenna:'Use relay',lander:'Board lander',station:'Deploy sensors',sample:'Collect sample',lab:'Analyze sample',rover:'Drive rover',repair:'Repair array'};
-const scanName={blackhole:'Run clock test',earth:'Start Earth scan',sun:'Launch solar probe',star:'Scan starlight',venus:'Launch aerostat',europa:'Launch sub',titan:'Fly drone'};
+const scanName={remote:'Start survey',blackhole:'Run clock test',earth:'Start Earth scan',sun:'Launch solar probe',star:'Scan starlight',venus:'Launch aerostat',europa:'Launch sub',titan:'Fly drone'};
 function renderHUD(){
  if(!base||voyage?.active())return;
  nearest();
@@ -211,10 +212,12 @@ function renderHUD(){
   [['Gravity',w.g+' m/s²'],[indoor?'Habitat':'Model T',indoor?'294 K':temp[id]+' K'],driving?['Speed',Math.round(Math.abs(speed)*3.6)+' km/h']:['Suit O₂','∞']]);
  $('count').textContent=tasks.filter(([k])=>done(k)).length+'/'+tasks.length;
  const btn=mode?(paused?'Resume':'Pause'):driving&&!nearby?'Exit rover':nearby==='airlock'&&orb?(indoor?'Go on EVA':'Re-enter station'):
-   nearby==='probe'?(scanName[id]||'Launch probe'):nearby?actions[nearby]||spots[nearby].label:orb?'Go to probe':indoor?'Navigate':'Enter base';
+   nearby==='probe'?(scanName[id]||'Launch probe'):nearby?actions[nearby]||spots[nearby].label:orb?(id==='remote'?'Go to telescope':'Go to probe'):indoor?'Navigate':'Enter base';
  if($('main').dataset.action!==btn){$('main').dataset.action=btn;$('main').innerHTML=btn+icon('arrow')}
- const other=mode?'Abort':driving?'Exit rover':id==='mars'?(storm?'Clear storm':'Dust storm'):id==='moon'?(zoomed?'Leave 5× view':'Find Earth'):orb?'Probe deck':scanName[id]||'Drive rover';
+ const other=mode?'Abort':driving?'Exit rover':id==='mars'?(storm?'Clear storm':'Dust storm'):id==='moon'?(zoomed?'Leave 5× view':'Find Earth'):orb?(id==='remote'?'Survey deck':'Probe deck'):scanName[id]||'Drive rover';
  show('secondary',other!==btn&&!(id==='moon'&&indoor)&&!(orb&&nearby==='probe'&&!mode));$('secondary').textContent=other;
+ show('personView',!voyage.active()&&!orb&&!mode&&!driving&&!indoor&&!zoomed);
+ $('personView').textContent=follow?'Helmet':'Follow';
  show('jumpControls',!orb&&!mode&&!driving&&!indoor);show('stick',!mode);
  const deg=Math.round((-yaw*180/Math.PI%360+360)%360)%360;
  $('heading').textContent=orb?'DECK 01':(['N','NE','E','SE','S','SW','W','NW'][Math.round(deg/45)%8]+'  '+String(deg).padStart(3,'0')+'°');
@@ -301,14 +304,35 @@ function toggleStorm(){
 function jump(){
  if(live()&&!driving&&!orb&&!base.inside(pos.x,pos.z)&&!lift&&!up)up=2;
 }
+function crewBriefing(n){
+ const role=['','Flight commander','Science officer','Habitat engineer'][n];
+ const task=n===1?next()?.[0]:n===2?(orb?'probe':base.inside(pos.x,pos.z)?'lab':'sample'):'oxygen';
+ sheet(role,w.name+' · Kestrel crew');
+ if(n===1){
+  p(task?'Our next objective is “'+next()[1]+'”. I can mark the location for you.':'All objectives are complete. Your field records are in the mission log.');
+ }else if(n===2){
+  p(orb?w.brief:done('sample')?w.scan:'We need a sample before we can run the analysis. '+w.brief);
+ }else p('We monitor the air supply inside the habitat. You can check the life support equipment in the greenhouse.');
+ const target=task==='lab'&&!done('sample')?'sample':task;
+ if(target&&spots[target])primary('Locate '+spots[target].label,()=>{close();approach(target,true)});
+ else primary('Mission log',journal);
+ row('Ask SpaceMind','Discuss the mission and research',assistant,'sound');
+}
 function inputs(){
  let drag=null;
- stage.onpointerdown=e=>{stage.focus();stage.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,id:e.pointerId}};
+ stage.onpointerdown=e=>{stage.focus();stage.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,id:e.pointerId,startX:e.clientX,startY:e.clientY}};
  stage.onpointermove=e=>{
   if(!drag||drag.id!==e.pointerId||!live())return;
   if(voyage.active()){voyage.drag(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;return}
   yaw-=(e.clientX-drag.x)*.0048;pitch=clamp(pitch-(e.clientY-drag.y)*.0045,-1.4,1.42);
   drag.x=e.clientX;drag.y=e.clientY;
+ };
+ stage.onpointerup=e=>{
+  if(!drag||drag.id!==e.pointerId||!live()||voyage.active()||driving)return;
+  if(Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)>6)return;
+  const r=stage.getBoundingClientRect();
+  const n=env.people.pick({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height});
+  if(n)crewBriefing(n);
  };
  stage.onlostpointercapture=()=>drag=null;
  const pad=$('stick');
@@ -332,6 +356,7 @@ function inputs(){
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
   held.add(e.code);if(e.repeat)return;
   if(voyage.active())return voyage.keypress(e.code);
+  if(e.code==='KeyV'&&!$('personView').hidden)$('personView').click();
   if(e.code==='KeyE')action();if(e.code==='Space')jump();
   if(e.code==='KeyM')navigation();if(e.code==='KeyL')journal();if(e.code==='KeyH')help();
  });
@@ -386,6 +411,10 @@ function survivalTick(dt){
   sheet('Rescue complete','Survival training');p('A reserve limit was reached. The safety system returned you to shelter and replenished your emergency supplies. Your survey data was retained.');primary('Resume mission',close);
  }
 }
+let follow=get('px-field-camera')!=='helmet';
+$('personView').onclick=()=>{
+ follow=!follow;save('px-field-camera',follow?'follow':'helmet');renderHUD()
+};
 function positionCamera(){
  camera.position.copy(pos);
  camera.position.y+=1.64+lift;
@@ -405,6 +434,7 @@ function positionCamera(){
   camera.position.set(-33-53*progress,20+175*progress,25-80*progress);
   camera.lookAt(-54,0,-90);
  }
+ env.people.field({t,pos,yaw,pitch,lift,orb,base,blocked,mode,driving,follow:follow&&!zoomed});
  camera.updateMatrixWorld();
 }
 function draw(){if(voyage?.active())voyage.draw(0);else renderer.render(view||scene,camera)}
@@ -482,11 +512,16 @@ function destinations(){
  if(key==='mars')row('Change landing site',site.name+' · 5 regions',regions,'map');
  for(const [label,keys] of [
   ['Featured missions',['moon','mars','jupiter']],['Surface research',['mercury','europa','titan','enceladus','pluto']],
-  ['Orbital expeditions',['earth','venus','saturn','uranus','neptune']],['Solar and stellar studies',['sun','hip32349','hip71683','hip91262','betelgeuse','blackhole']]
+  ['Planetary missions',['earth','venus','saturn','uranus','neptune','planetx']],['Solar and stellar studies',['sun','hip32349','hip71683','hip91262','betelgeuse','blackhole']]
  ]){
   h(label);
   for(const k of keys)row(worlds[k].name,worlds[k].zone+' · '+worlds[k].station,()=>k===key&&k!=='mars'?close():k==='mars'?regions():switchWorld(k),k===key?'check':'arrow',k).classList.toggle('sel',k===key);
  }
+ row('Exoplanets',Object.keys(remoteCatalogue).length+' worlds · Orbital surveys',()=>{
+  sheet('Exoplanets','Artist impressions · Simulated observatories');
+  row('All expeditions','Return to destinations',destinations);
+  for(const k of Object.keys(remoteCatalogue))row(worlds[k].name,remoteCatalogue[k].method+' · Spectral survey',()=>switchWorld(k),k===key?'check':'arrow');
+ });
 }
 function regions(){
  sheet('Mars','Accelerated lander transfer');
@@ -551,6 +586,7 @@ function journal(){
 function help(){
  sheet('Field guide','Controls & science');
  p('Drag the scene to look around. Use WASD or arrow keys to move, Shift to run and Space to jump outside. E operates the nearest control. Press M for the map or L for your mission log. Escape closes a panel or exits.');
+ p('Select a crew member for a mission briefing. At a surface base, use Helmet or Follow (V) to switch camera views while walking outside.');
  p('On touch screens, drag the left stick to move and swipe the landscape to look around. Tap a marker to travel or interact.');
  row('Board Kestrel','Return to the ship and depart',()=>{close();$('shipButton').click()});
  row('Mission archive','Review samples from all destinations',voyage.manifest,'book');
@@ -622,7 +658,7 @@ function work(k){
   });
  }
  if(k==='lander'){
-  p('Uncrewed lander. The return vehicle is on standby.');
+  p('Kestrel is on standby. Board through the rear airlock to return to orbit.');
   primary('Review the mission',journal);return
  }
  if(k==='command'||k==='antenna'){

@@ -5,7 +5,7 @@ function makeOrbital(env){
  const {scene,camera,renderer,site,low,lights,block,addSpot}=env;
  const T=THREE,V=T.Vector3, PI=Math.PI;
  const gas=['jupiter','saturn','neptune','uranus','venus'];
- const id=[...gas,'earth','sun','blackhole'].includes(env.id)?env.id:'star';
+ const id=[...gas,'earth','sun','blackhole','remote'].includes(env.id)?env.id:'star';
  const stellar=id==='sun'||id==='star',hole=id==='blackhole';
  const bulk=new T.Group();scene.add(bulk);
  const cold=['earth','neptune','uranus'].includes(id);
@@ -26,7 +26,8 @@ function makeOrbital(env){
   return t;
  };
  const starfield=image('./sky/sky2.jpg');
- const surface=image('./maps/'+(stellar||hole?'sun':id)+'.jpg');
+ const remote=id==='remote';
+ const surface=remote?starfield:image('./maps/'+(stellar||hole?'sun':id)+'.jpg');
  const noise=new T.DataTexture(Uint8Array.from({length:256*256*4},()=>random()*256),256,256,T.RGBAFormat);
  noise.wrapS=noise.wrapT=T.RepeatWrapping;
  noise.minFilter=noise.magFilter=T.LinearFilter;noise.needsUpdate=true;
@@ -36,6 +37,28 @@ function makeOrbital(env){
   night:{value:id==='earth'?image('./maps/night.jpg'):noise},lensImage:{value:noise},
   spectral:{value:new V(1,.72,.4)}
  };
+ if(remote){
+  // Pair each red texel with the next depth slice in green so a single
+  // filtered lookup supplies both halves of the 3D interpolation.
+  const pixels=noise.image.data;
+  for(let y=0;y<256;y++)for(let x=0;x<256;x++){
+   pixels[4*(y*256+x)+1]=pixels[4*(((y+17)%256)*256+(x+37)%256)];
+  }
+  // The catalogue size only guides the choice of illustration. None of
+  // these palettes, bands, angles or textures are measured properties.
+  const key=site.id;
+  const hash=Array.from(key).reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261);
+  const palettes=[
+   [[.19,.115,.11],[.98,.66,.39]],[[.065,.13,.21],[.64,.81,.91]],
+   [[.135,.145,.18],[.93,.78,.63]],[[.095,.19,.24],[.59,.84,.8]],
+   [[.17,.105,.09],[.88,.52,.36]],[[.165,.12,.19],[.85,.69,.6]]
+  ];
+  const [dark,bright]=palettes[key==='planetx'?1:hash%palettes.length];
+  skyUniforms.remoteDark={value:new V(...dark)};
+  skyUniforms.remoteBright={value:new V(...bright)};
+  skyUniforms.remoteSeed={value:(hash%10007)/10007};
+  skyUniforms.banded={value:key==='planetx'||remoteCatalogue[key]?.er>2};
+ }
  if(id==='star'){
   const kind=String(site?.name||'')+' '+String(env.id);
   skyUniforms.spectral.value.set(...(/sirius|vega|hip32349|hip91262/i.test(kind)?[.57,.83,1.17]:
@@ -81,6 +104,42 @@ function makeOrbital(env){
     return .53*noise(uv)+.27*noise(r*uv)+.135*noise(r*r*uv)+.065*noise(r*r*r*uv);
    }
    mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
+   #ifdef REMOTE
+    uniform vec3 remoteDark,remoteBright;
+    uniform float remoteSeed;
+    uniform bool banded;
+    // Interpolate adjacent slices of the repeating noise atlas in 3D.
+    // Evaluating on the sphere avoids longitude seams and polar stretching.
+    float volume(vec3 v){
+     vec3 i=floor(v),f=fract(v);
+     f=f*f*(3.-2.*f);
+     vec2 uv=i.xy+f.xy+vec2(37.,17.)*i.z;
+     vec2 slices=texture2D(noiseMap,(uv+.5)/256.).rg;
+     return mix(slices.r,slices.g,f.z);
+    }
+    float textureField(vec3 v){
+     return .51*volume(v)+.27*volume(v*2.09)+.14*volume(v*4.27)+.08*volume(v*8.39);
+    }
+    vec3 illustration(vec3 v){
+     v.xz=rot(remoteSeed*6.28+.22*p)*v.xz;
+     vec3 offset=vec3(49.,91.,137.)*remoteSeed;
+     vec3 r=v*3.4+offset;
+     vec3 warp=vec3(textureField(r),textureField(r.zxy),textureField(r.yzx))-.5;
+     float detail=textureField((r+warp)*8.);
+     float fleck=volume(r*62.);
+     float height=textureField(r+warp*1.25);
+     float level=height+.26*(detail-.5)+.08*(fleck-.5);
+     if(banded){
+      float lat=v.y+.12*warp.y+.028*(detail-.5);
+      float lanes=fbm(vec2(lat*11.,remoteSeed*92.));
+      float wisps=fbm(vec2(lat*90.,v.x*3.+v.z+remoteSeed*56.));
+      level=.66*lanes+.34*wisps+.22*(level-.5);
+     }
+     vec3 base=mix(remoteDark,remoteBright,smoothstep(.23,.73,level));
+     float veil=textureField(r.zxy*1.93+warp*1.54)+.42*(detail-.5);
+     return mix(base,vec3(.94,.94,.92),.72*smoothstep(.58,.87,veil));
+    }
+   #endif
    float ring(float x){
     float w=.003;
     float b=(.82+.09*sin(35.*x)+.05*sin(157.*x)+.04*sin(424.*x));
@@ -178,6 +237,9 @@ function makeOrbital(env){
       #endif
       #if defined(SUN) || defined(STAR)
        radius=.276+.32*p;
+      #elif defined(REMOTE)
+       roll=(remoteSeed-.5)*1.1;
+       radius*=1.+.78*smoothstep(0.,1.,p);
       #elif defined(EARTH)
        radius*=1.+1.6*growth;
       #else
@@ -245,6 +307,9 @@ function makeOrbital(env){
         world+=ocean*vec3(.92,.88,.75)*pow(max(.0,dot(normal,normalize(sun+vec3(0,0,1)))),145.);
         world=mix(world,vec3(1.),sat(texture2D(clouds,st).r*1.27));
         haze=vec3(.08,.36,1.);
+       #elif defined(REMOTE)
+        if(det>-.005)world=illustration(xyz);
+        haze=remoteBright*.63;
        #elif defined(NEPTUNE)
         // The source mosaic has strong blue contrast. Reduce it toward
         // the pale blue-green appearance in visible light.
@@ -268,7 +333,7 @@ function makeOrbital(env){
        float solar=smoothstep(.95,1.03,length(ringPoint+sun*max(0.,-dot(sun,ringPoint))));
        if(det<.0||rz>z)c=mix(c,vec3(.97,.886,.75)*(.073+.94*solar),optical);
       #endif
-      #if !defined(EARTH) && !defined(SUN) && !defined(STAR)
+      #if !defined(EARTH) && !defined(SUN) && !defined(STAR) && !defined(REMOTE)
        if(p>.29){
         float u=smoothstep(.29,.72,p);
         c=mix(c,descent(q,p),u*fade);
@@ -468,7 +533,7 @@ function makeOrbital(env){
  }
  const panelData=[
   ['scan',-3,1.37,.28,'#6bd8fc','OPTICS','Spectrometer'],
-  ['probe',0,.7,0,'#f8bc7e','TELEMETRY',(site?.name||id).toUpperCase()],
+  ['probe',0,.7,0,'#f8bc7e',remote?"ARTIST'S IMPRESSION":'TELEMETRY',(site?.name||id).toUpperCase()],
   ['shield',3,1.37,-.28,'#7ee9ca','SYSTEMS','Radiation shield']
  ];
  for(const [key,x,z,angle,accent,heading,sub] of panelData){
@@ -589,14 +654,15 @@ function makeOrbital(env){
  const videoLabel=sheet(768,72,(c,w,h)=>{
   c.fillStyle='#0c121b';c.fillRect(0,0,w,h);
   c.fillStyle='#f2ac66';c.font='bold 32px monospace';
-  c.fillText('REMOTE   /   SIMULATED FEED',86,47);
+  const label=remote?(site.id==='planetx'?'HYPOTHETICAL PLANET':"ARTIST'S IMPRESSION"):'REMOTE   /   SIMULATED FEED';
+  c.fillText(label,86,47);
   c.fillRect(36,22,21,24);
  });
  const video=pane(videoLabel,2.3,.215,0,4.14,-.76);
- video.visible=false;
+ video.visible=remote;
  finish();
  const stand={probe:[0,2.45],scan:[-3,3],shield:[3,3],airlock:[0,6.5],repair:[0,12]};
- addSpot('probe',gas.includes(id)?'Probe uplink':'Observation deck',0,1.35,.94,4.8);
+ addSpot('probe',remote?'Spectral survey':gas.includes(id)?'Probe uplink':'Observation deck',0,1.35,.94,4.8);
  addSpot('scan','Spectrometer',-3,1.52,1.49,2.65);
  addSpot('shield','Radiation shield',3,1.52,1.49,2.65);
  addSpot('airlock','EVA airlock',0,1.51,8,2.79);
@@ -618,7 +684,7 @@ function makeOrbital(env){
  function setProbe(v){
   progress=Math.max(0,Math.min(1,Number(v)||0));
   skyUniforms.p.value=progress;
-  video.visible=progress>0;
+  video.visible=remote||progress>0;
  }
  function update(timeSec,dt){
   clock=timeSec;

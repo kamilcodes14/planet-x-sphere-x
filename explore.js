@@ -156,7 +156,7 @@ function timeline(){
   const rows=records.filter(r=>(!group.value||group.value===r.group)&&(r.name+' '+r.year).toLowerCase().includes(q.value.trim().toLowerCase()));
   stats.textContent=rows.length+' / '+records.length+' objects';out.replaceChildren();
   for(const r of rows){
-   const row=button(out,'',()=>{lab.close();focus(r.key)});
+   const row=button(out,'',()=>{lab.close();focus(r.key,true)});
    node(row,'small',r.year===Infinity?'Undated':r.year||'Ancient');const box=node(row,'span','');node(box,'b',r.name);node(box,'span',r.note)
   }
  }
