@@ -85,3 +85,24 @@ for(const o of Object.values(view.objects)){
  assert(pose.pos.clone().sub(o.pos).dot(o.pos)<0,'Expected illuminated arrival at '+o.id);
 }
 console.log('Selected epoch, surface axes, parent frames and solar approach passed');
+
+// Verify the local frame and its scale relative to the heliocentric atlas.
+for(const a of [atlas,view]){
+ const s=a.objects.saturn,{normal,radial,origin}=s.ring;
+ close(normal.dot(radial),0,1e-10);
+ const r=origin.distanceTo(s.pos)/km;
+ assert(r>122000&&r<137000,'A ring distance from Saturn centre');
+ const v=require('./universe/travel.js')(THREE,a);
+ v.move(s,'rings',true);
+ assert(v.free);
+ close(v.pos.clone().sub(origin).dot(normal)*1000/km,9,.002);
+ const start=v.pos.clone();v.drive(0,0,-1);
+ close(v.pos.distanceTo(start)*1000/km,6,.002);
+ v.move(s,'orbit',true);assert(!v.free);
+ for(const key of ['ceres','sb20000002','sb20000004']){
+  const o=a.objects[key];
+  assert.equal(o.type,'minor');close(o.r/km,catalogue[key].r,.001);
+  assert(o.pos.length()/AU>1.9&&o.pos.length()/AU<3.7);
+ }
+}
+console.log('A ring elevation, metre-scale motion and main-belt sizes passed');

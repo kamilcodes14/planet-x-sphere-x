@@ -71,3 +71,25 @@ See [NASA media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-me
 ### Close views
 
 The 2K map stays in place while visible tiles load at higher magnification. Tiles are JPEG encodings of the same registered observation at up to 8,192 pixels across. They are released when they move out of view. The detailed source files are [Whirlpool](https://commons.wikimedia.org/wiki/File:Messier51_sRGB.jpg), [Orion](https://commons.wikimedia.org/wiki/File:Orion_Nebula_-_Hubble_2006_mosaic_18000.jpg), [Crab](https://commons.wikimedia.org/wiki/File:Crab_Nebula.jpg), [Red Spider](https://commons.wikimedia.org/wiki/File:NGC6537.jpg) and [Trifid](https://cdn.eso.org/images/large/eso0930a.jpg). Run `node deep-sky-test.cjs` to check the asset sets, camera framing and texture lifecycle.
+
+## Field expeditions
+
+Select a planet in the observatory or 3D flight to start an arrival. You can also use **Expeditions** in the observatory. Stars and Sagittarius A* have a separate **Start flyby** control. Direct entry points include `/#expedition-moon`, `/#expedition-mars` and `/#expedition-jupiter`. The destination menu includes 60 targets and five Mars landing sites. The 40 exoplanet views are artistic interpretations. Planet X is hypothetical. X returns to the observatory. The field guide retains access to the original landers and Jupiter escape.
+
+Drag to look, move with WASD or the touch stick, and press E to use equipment. The map (M) supports quick travel in Explore and waypoints in Survival. The mission log (L) records progress per site in browser storage. SpaceMind offers local mission guidance and the observatory's research service. Online research requires the hosted app.
+
+Run `npm run build` followed by `node expeditions-test.cjs` and `node sm-test.cjs`. See [terrain and mission assumptions](expeditions/TERRAIN.md) for data sources, scientific models and limits.
+
+## Flying Kestrel
+
+Planetary arrivals begin with a countdown on the flight deck. Choose **Hold orbit** to explore the ship, **Begin descent** to leave immediately or **Flight plan → Manual landing** to pilot a landing yourself. Giant planets and exoplanets have orbital rendezvous instead of a surface landing. Press C or use the camera button to cycle through the cockpit, passenger and exterior views on crewed flights. Use WASD or touch steering for horizontal control and hold Space or the thrust control to brake. Keep the landing point within 1.8 m of the centre and touch down below 2.4 m/s vertically and 1.25 m/s horizontally. The flight plan also includes a controller fault drill. **Skip** takes you to the destination.
+
+Watch the crew descend the ramp. The camera follows the last astronaut into walking mode. Choose **Join crew** to start exploring sooner. Outside a base, switch between **Helmet** and **Follow** with V. Select a crew member for a briefing. Outside a base, choose **Follow me**, **Wait here** or **Resume duties**. On returning, choose **Kestrel → Rooms → Flight deck → Lift off**. Use **Archive** to check samples and flight history. Venus is robotic. For Earth and Venus, open the flight plan to dock with the original orbital station. Select a destination at the upper left or return to 3D flight through the guide.
+
+Choosing another planet from the destination menu launches Kestrel from the pad. The flight accelerates through space and blends into the next arrival. Destinations without a route in the 3D atlas use a direct transition. Under **Close flybys**, visit **Saturn’s rings** or **Main asteroid belt**. Fly with WASD and adjust your height with Q and E. Use **Next flyby** to move between Ceres, Pallas and Vesta.
+
+At the Moon base, survey the shadowed ground and analyse the sample before opening the ice processing vault. On Mars, set the grow lights and run the oxygen generator. On Jupiter’s observation deck, choose the spectrometer to explore a storm by pressure. Titan and Europa have remote camera controls.
+
+Press P to ask SpaceMind about your view. **Review my discoveries** recalls results stored on this browser and preview domain. **Speak guidance** enables narrated flight events and answers. **Ask by voice** listens for one question and needs a supported browser and microphone permission. The browser may use an online speech service. The app stores no audio in the mission archive. You can always type.
+
+Run `node kestrel-test.cjs` after the build to exercise all nine descent profiles and manual flight safety cases. Run `node arrivals-test.cjs` to check arrival types, crew movement down the ramp and automatic transitions.

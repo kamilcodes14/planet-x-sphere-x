@@ -66,15 +66,15 @@ for(const o of items){
 }
 function library(){
  const query=$('query').value.toLowerCase().trim();
- const matches=items.filter(o=>[o.id,o.name,o.group,o.number,categories[o.id],o.type==='lens'?'black hole sagittarius a*':'',o.id==='milkyway'?'orion arm home':''].join(' ').toLowerCase().includes(query));
+ const matches=items.filter(o=>[o.id,o.name,o.group,o.number,o.id==='saturn'?'rings ring dive':o.type==='minor'?'asteroid belt main belt':'',categories[o.id],o.type==='lens'?'black hole sagittarius a*':'',o.id==='milkyway'?'orion arm home':''].join(' ').toLowerCase().includes(query));
  $('choices').replaceChildren();
- for(const group of ['Solar System','Stars','Milky Way','Nebulae','Galaxies']){
+ for(const group of ['Solar System','Main belt','Stars','Milky Way','Nebulae','Galaxies']){
   const groupItems=matches.filter(o=>o.group===group);if(!groupItems.length)continue;
   const label=document.createElement('h3');label.textContent=group;$('choices').append(label);
   for(const o of groupItems){
    const b=document.createElement('button'),small=document.createElement('small');
    small.textContent=o.number||categories[o.id];b.append(mini(o),o.name,small);
-   b.classList.toggle('active',o===fly.target);b.onclick=()=>visit(o.id);$('choices').append(b);
+   b.classList.toggle('active',o===fly.target);b.onclick=()=>visit(o.id,o.ring&&/ring/i.test(query)?'rings':'orbit');$('choices').append(b);
   }
  }
  if(!matches.length)$('choices').innerHTML='<p>No matching destinations</p>';
@@ -87,9 +87,16 @@ function panel(id){
 function refresh(){
  const o=fly.target,travel=fly.travel,active=travel||auto;
  $('title').textContent=o.name;
+ $('expedition').textContent=o.type==='lens'||o.type==='star'||o.id==='sun'?'Start flyby':['moon','earth','mars','mercury','pluto','europa','titan','enceladus'].includes(o.id)?'Land now':o.id==='venus'?'Deploy probe':'Dock now';
+ $('expedition').hidden=!(o.type==='star'||o.type==='lens'||o.type==='world');
+ const ringView=fly.view==='rings';
+ $('localFlight').hidden=!(o.ring||o.type==='minor'||o.id==='solar'||o.id==='mars'||o.id==='jupiter');
+ $('localFlight').textContent=o.ring?(ringView?'Leave rings':'Fly through rings'):o.type==='minor'?'Next flyby':'Main belt';
  document.title=o.name+' · Planet X';
  $('eyebrow').textContent=travel?(paused?'Flight paused':'Approaching'):fly.free?'Free flight':o.group;
  $('meta').textContent=(categories[o.id]||o.number)+'  ·  '+descriptor(o);
+ if(ringView)$('meta').textContent='A ring · Simulated ice particles · Co-orbiting camera';
+ if(o.type==='minor')$('meta').textContent+=' · Illustrative relief';
  $('free').querySelector('span').textContent=fly.free?'Exit flight':o.type==='cloud'?'Fly inside':'Free flight';
  $('journey').querySelector('span').textContent=active?(paused?'Resume':auto?'Pause journey':'Pause flight'):'Start journey';
  $('playIcon').setAttribute('d',active&&!paused?'M5 4h5v16H5zM14 4h5v16h-5z':'M6 4v16l14-8Z');
@@ -101,8 +108,11 @@ function refresh(){
  }
  $('factName').textContent=o.name;
  $('factText').textContent=facts[o.id]||(o.type==='cloud'?'This reconstruction uses the light in a telescope image to estimate where to place stars and gas. Depth and viewing angle are illustrative.':o.type==='star'?'The position comes from the stellar catalogue. Radius, colour and surface texture are approximate.':'The Sun lights this globe at the snapshot time. The map shows illustrative surface detail.');
+ if(o.type==='minor')$('factText').textContent=o.name+' orbits the Sun between Mars and Jupiter. Its size and position are based on the catalogue. The relief and craters are procedural illustrations. Main-belt asteroids are generally millions of kilometres apart.';
+ if(ringView)$('factText').textContent+=' The near view samples a small co-orbiting patch of the A ring. The individual particle positions, rotation rates and relative motions are illustrative. Use the flight controls to move among the particles.';
  $('angles').hidden=o.type!=='cloud';
  const notes=[];
+ if(o.type==='minor')notes.push(o.referenceOnly?'Catalogue reference epoch · 27 Dec 2026 TDB':'Snapshot · '+stamp);
  if(o.type==='cloud')notes.push('3D reconstruction. Depth, field extent and individual star positions are approximate.');
  if(o.id==='orion')notes.push('The cluster parallax gives 414 ± 7 parsecs, about 1,350 light-years.');
  if(o.id==='betelgeuse')notes.push('This stellar model estimates 168 parsecs (−15 / +27). Other distance estimates differ.');
@@ -111,11 +121,11 @@ function refresh(){
  $('sourceText').textContent=notes.join(' ');
  $('sourceLink').href=o.source||(o.type==='world'?'./PLANETS.md':'./SKY.md');
  $('telescope').hidden=!['cloud','lens'].includes(o.type)||o.id==='milkyway'||o.id==='andromeda';
- $('telescope').href='./#'+o.id;$('telescope').textContent=o.type==='lens'?'Observatory ↗':'Telescope ↗';
+ $('telescope').href='./#'+o.id;$('telescope').textContent=o.type==='lens'?'Observatory':'Telescope';
 }
 function updateLabels(){
  const p=fly.pos,solar=p.length()/AU,w=innerWidth,h=innerHeight;
- const close=fly.target.type==='world'&&fly.target.range<fly.target.r*28;
+ const close=['minor','world'].includes(fly.target.type)&&fly.target.range<fly.target.r*28;
  const marks=[];
  for(const [o,b] of buttons){
   b.hidden=true;
@@ -126,7 +136,7 @@ function updateLabels(){
   // Keep its image clear across portrait and landscape camera distances.
   if(main&&o.type==='cloud'&&d*Math.min(1,w/h)<o.r*5)continue;
   const inFrame=main&&(fly.travel||fly.free)&&d>o.r*8;
-  const local=o.type==='world'&&solar<140&&solar>.08&&d>o.r*1000&&d<Math.max(.01,solar*6)*AU;
+  const local=['minor','world'].includes(o.type)&&solar<140&&solar>.08&&d>o.r*1000&&d<Math.max(.01,solar*6)*AU;
   const stars=o.type==='star'&&p.length()>.018&&p.length()<250&&d>o.r*24;
   const home=o.id==='sun'&&p.length()>=140*AU&&p.length()<380000;
   const deep=o.type==='cloud'&&d>5*o.r&&p.length()>120&&d<Math.max(1200,4*p.length())&&(o.model<3||p.length()<30000);
@@ -145,18 +155,26 @@ function updateLabels(){
   shown.push({x,y});
  }
 }
-function visit(id,view='orbit',guided=false,instant=false){
+let arrivalTarget=null;
+function visit(id,view='orbit',guided=false,instant=false,arrive=true){
  const o=Object.hasOwn(objects,id)?objects[id]:objects.earth;
+ arrivalTarget=arrive&&!instant&&!guided&&view==='orbit'&&o.type==='world'&&o.id!=='sun'&&Object.hasOwn(objects,id)?o:null;
  auto=guided;paused=false;dwell=0;dirty=true;held.clear();panel();
  cosmos.prepare(o);fly.move(o,view,instant||(!guided&&motion.matches));
- if(location.hash!=='#'+o.id)history.replaceState(null,'','#'+o.id);
+ const routeId=view==='rings'?'rings':o.id;
+ if(location.hash!=='#'+routeId)history.replaceState(null,'','#'+routeId);
  refresh();
 }
 function manual(){
+ arrivalTarget=null;
  if(fly.travel){
-  fly.travel=null;
-  // Preserve orientation and position when taking manual control mid-flight.
-  fly.free=true;
+  // Preserve the pose. Only use metre-scale controls once we reach the ring patch.
+  if(fly.view==='rings'&&fly.pos.distanceTo(fly.target.ring.origin)>=km*.8){
+   fly.view='orbit';
+   history.replaceState(null,'','#'+fly.target.id);
+  }
+  fly.travel=null;fly.free=true;
+  paused=auto=false;refresh();
  }
  if(paused||auto||fly.free!==!$('steer').hidden){
   paused=auto=false;refresh();
@@ -164,7 +182,7 @@ function manual(){
  dirty=true;
 }
 function freeFlight(){
- if(fly.free){visit(fly.target.id);return}
+ if(fly.free){visit(fly.target.id,'orbit',false,false,false);return}
  if(fly.target.type==='cloud'){visit(fly.target.id,'inside');return}
  manual();fly.free=true;refresh();
 }
@@ -178,15 +196,26 @@ function play(){
   else visit('earth','orbit',true);
  }else{paused=!paused;dirty=true;refresh()}
 }
+$('localFlight').onclick=()=>{
+ const o=fly.target;
+ if(o.ring)return visit('saturn',fly.view==='rings'?'orbit':'rings',false,false,false);
+ const belt=items.filter(i=>i.type==='minor');
+ visit(belt[(belt.indexOf(o)+1)%belt.length].id);
+};
+$('expedition').onclick=()=>{
+ const key=fly.target.id;
+ if(window.parent!==window)window.parent.postMessage({type:'px:expedition',target:key,region:window.frameElement?.dataset.arrival===key?window.frameElement.dataset.region:''},location.origin);
+ else location.href='./#expedition-'+({alpha:'hip71683',sirius:'hip32349',vega:'hip91262'}[key]||key);
+};
 $('pick').onclick=()=>panel('library');$('help').onclick=()=>panel('about');
 $('detail').onclick=()=>panel('facts');
 $('query').oninput=library;
 $('query').onkeydown=e=>{if(e.key==='Enter')$('choices').querySelector('button')?.click()};
 for(const b of document.querySelectorAll('.close'))b.onclick=()=>panel();
-for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>visit(fly.target.id,b.dataset.view);
+for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>visit(fly.target.id,b.dataset.view,false,false,false);
 $('names').onclick=()=>{showNames=!showNames;$('names').setAttribute('aria-pressed',showNames);dirty=true};
 $('journey').onclick=play;$('free').onclick=freeFlight;
-$('center').onclick=()=>visit(fly.target.id);
+$('center').onclick=()=>visit(fly.target.id,'orbit',false,false,false);
 $('prev').onclick=()=>jump(-1);$('next').onclick=()=>jump(1);
 $('screen').hidden=!document.fullscreenEnabled;
 $('screen').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
@@ -217,7 +246,7 @@ window.addEventListener('keydown',e=>{
  if(e.code==='Escape'){
   if(document.querySelector('.panel:not([hidden])')){e.preventDefault();panel()}
   else if(fly.travel||auto){e.preventDefault();manual()}
-  else if(fly.free){e.preventDefault();visit(fly.target.id)}
+  else if(fly.free){e.preventDefault();visit(fly.target.id,'orbit',false,false,false)}
   return;
  }
  if(e.target.tagName==='INPUT')return;
@@ -235,7 +264,7 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>held.delete(e.code));
 window.addEventListener('blur',()=>{held.clear();pointers.clear()});
-window.addEventListener('hashchange',()=>visit(location.hash.slice(1)));
+window.addEventListener('hashchange',()=>location.hash==='#rings'?visit('saturn','rings'):visit(location.hash.slice(1)));
 window.addEventListener('resize',()=>{
  cosmos.resize();
  if(!fly.travel&&!fly.free&&fly.view==='orbit'&&Math.abs(fly.zoom)<.001)fly.move(fly.target,'orbit',true);
@@ -249,6 +278,9 @@ function loop(t){
  if(!paused&&(fly.travel||Math.abs(fly.zoom)>.00001)){
   fly.step(dt);dirty=true;
   if(inTransit&&!fly.travel){refresh();dwell=2.7}
+ }
+ if(arrivalTarget&&!fly.travel&&!paused&&fly.target===arrivalTarget){
+  arrivalTarget=null;$('expedition').click();return
  }
  if(auto&&!paused&&!fly.travel){
   dwell-=dt;
@@ -279,10 +311,16 @@ function loop(t){
  $('distance').textContent=target.hypothetical?'Hypothetical · scale unknown':
   (target.type==='cloud'?'Model centre ≈ '+unit(Number(target.range.toPrecision(3))):
    (target.type==='system'?'Camera to Sun  ':'Camera to centre  ')+unit(target.range));
+ if(fly.view==='rings'&&!fly.travel){
+  const {origin,normal}=target.ring;
+  const height=fly.pos.clone().sub(origin).dot(normal)*1000/km;
+  $('distance').textContent='Ring plane · '+Math.abs(height).toFixed(1)+' m '+(height>=0?'above':'below')
+ }
  $('progress').style.width=(fly.travel?fly.travel.progress*100:0)+'%';
  updateLabels();
 }
-visit(location.hash.slice(1)||'earth','orbit',false,true);
+if(location.hash==='#rings')visit('saturn','rings',false,true,false);
+else visit(location.hash.slice(1)||'earth','orbit',false,true);
 requestAnimationFrame(loop);
 
 // When launched from the observatory, close this view without navigating
@@ -294,5 +332,10 @@ if(window.parent!==window){
  window.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&!e.repeat&&!e.defaultPrevented&&e.target.tagName!=='INPUT')send('px:return');
  });
- send('px:flight-ready');
+ requestAnimationFrame(()=>{
+  send('px:flight-ready');
+  const target=window.frameElement?.dataset.arrival;
+  if(target==='rings')visit('saturn','rings');
+  else if(target&&Object.hasOwn(objects,target))visit(target);
+ });
 }

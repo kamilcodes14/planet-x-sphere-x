@@ -19,3 +19,9 @@ The following textures come from [Celestia Content](https://github.com/CelestiaP
 - [Jupiter](https://github.com/CelestiaProject/CelestiaContent/blob/7a0d242ebfd944c64c39fe85648c2afe6862f339/textures/hires/jupiter.jpg.license), © 2018 Askaniy Anpilogov, NASA, JPL-Caltech, SSI, Southwest Research Institute, Malin Space Science Systems, Italian Space Agency (ASI), Italian National Institute for Astrophysics (INAF), JIRAM and Björn Jónsson. [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 - [Saturn](https://github.com/CelestiaProject/CelestiaContent/blob/7a0d242ebfd944c64c39fe85648c2afe6862f339/textures/hires/saturn.jpg.license), © 2019 Askaniy Anpilogov, NASA, JPL-Caltech and Björn Jónsson. [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 - [Sun](https://github.com/CelestiaProject/CelestiaContent/blob/7a0d242ebfd944c64c39fe85648c2afe6862f339/textures/hires/gstar.jpg.license), © 2022 MrSpace43 and 2026 AstroChara, NASA/SDO and the AIA, EVE and HMI science teams. The adapted sun.jpg is also available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+## Close flybys
+
+The three main-belt targets use catalogue sizes and heliocentric positions. The observatory passes a snapshot when available. The standalone viewer uses the catalogue reference epoch. The meshes use procedural relief, with a broad south polar depression on Vesta. Individual craters are illustrative.
+
+The Saturn flyby starts 9 m above the idealized ring plane at about 127,000 km from the centre of Saturn, within the [A ring](https://science.nasa.gov/saturn/facts/). The camera shares the orbital motion of a small patch and moves at 6 m/s relative to it at normal speed. The viewer repeats a limited field of simulated ice particles. Their placement, sizes, spin, illumination and drift are illustrative. The model omits collisions and self-gravity.

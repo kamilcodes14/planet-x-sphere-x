@@ -32,7 +32,7 @@ function addVisual(k,d){
  if(d.g!==group&&!galaxyRecords[k]){group=d.g;const h=document.createElement('div');h.className='side-grp';h.textContent=group;list.append(h)}
  const b=document.createElement('button');b.className='si';b.dataset.body=k;
  for(const [cls,v] of [['n',++serial],['nm',d.n],['tg',d.parent||d.g]]){const span=document.createElement('span');span.className=cls;span.textContent=v;b.append(span)}
- b.title=d.n;b.onclick=()=>focus(k);
+ b.title=d.n;b.onclick=()=>focus(k,true);
  if(galaxyRecords[k])list.querySelector('[data-body="trifid"]').previousElementSibling.before(b);
  else list.append(b)
 }

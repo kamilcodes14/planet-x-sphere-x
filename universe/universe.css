@@ -129,3 +129,12 @@ aside a{color:var(--gold);margin-right:5px}
 @media(min-width:661px) and (max-height:630px){#steer{bottom:172px;right:calc(var(--edge) + 55px)}}
 @media(max-height:545px){#steer{bottom:117px;right:60px}#pick{height:34px}#actions{margin-top:0}}
 @media(max-width:380px){.buttons button{padding-inline:12px;font-size:12px}nav{gap:0}nav :is(a,button){width:31px}}
+#localFlight{margin:10px 0 0 13px;font-size:13px;color:#b9edff;border-bottom:1px solid #a1dbef77;padding:4px 0}
+#expedition[hidden]+#localFlight{margin-left:0}
+#expedition{margin-top:10px;font-size:13px;color:var(--gold);border-bottom:1px solid #e9c88959;padding:4px 0}
+@media(max-height:600px){#expedition{margin:0;font-size:11px}}
+/* Draw navigation arrows consistently on platforms without a diagonal arrow glyph. */
+:is(#localFlight,#expedition,#sourceLink,#telescope)::after{
+ content:"";display:inline-block;vertical-align:middle;width:10px;height:10px;background:currentColor;
+ clip-path:polygon(15% 7%,95% 7%,95% 87%,80% 87%,80% 32%,10% 100%,0 90%,68% 22%,15% 22%)
+}

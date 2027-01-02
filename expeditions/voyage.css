@@ -1,0 +1,88 @@
+#voyage{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 12px #01050a}
+body.flying :is(#intro,#actions,#readings,#markers,#jumpControls,#mode,#cross,#personView,#shipButton,#classic){display:none}
+body.flying #keys{font-size:12px;color:#d7e0ed}
+body.flying footer{width:auto}
+body.flying #dock{grid-column:1/-1}
+body.flying #shading{background:linear-gradient(180deg,#030813ad,transparent 23%,transparent 53%,#04080d63 71%,#03070df5 97%)}
+body.flying #notice{top:23%}
+#personView,#shipButton,#vTools button,#vActions button,#vBurn{background:#09111cba;color:#f5f7fc;border:var(--br);border-radius:32px;backdrop-filter:blur(15px);gap:8px;padding:0 16px;height:40px;font-weight:550;font-size:13px}
+#vTools button:hover,#personView:hover,#shipButton:hover,#vActions button:hover{border-color:var(--gold);color:var(--gold)}
+#shipButton{color:var(--gold)}
+#vTelemetry,#vTools,#vCaption{position:absolute}
+#vTools,#vTelemetry{top:calc(max(2.9vh,16px) + 68px + env(safe-area-inset-top))}
+#vTelemetry{left:var(--pad)}
+#vPhase{font-size:11px;letter-spacing:.18em;color:var(--ice)}
+#vReadings{display:flex;gap:clamp(23px,3vw,52px);margin-top:9px}
+#vReadings b,#vReadings span{display:block;font:500 18px/1.4 var(--mono);letter-spacing:-.04em}
+#vReadings span{font-size:11px;letter-spacing:0;color:#d3dce5}
+#vTools{right:var(--pad);display:flex;flex-direction:column;align-items:end;gap:9px}
+#vTools button{font-size:12px;height:37px;padding-inline:15px}
+#vTools svg{width:17px}
+#vCaption{bottom:calc(max(2.8vh,20px) + 83px + env(safe-area-inset-bottom));left:var(--pad);right:var(--pad);display:flex;align-items:end;justify-content:space-between;gap:16px}
+#vEyebrow{display:flex;align-items:center;gap:11px}
+#vEyebrow:before{content:"";height:1px;width:27px;background:var(--gold)}
+#vTitle{font-size:clamp(40px,4.5vw,74px);font-weight:465;letter-spacing:-.048em}
+#vLine{font-size:14px;line-height:1.5;max-width:49ch;color:#e4eefa;text-wrap:pretty}
+#vActions{display:flex;flex:none;gap:10px;margin-bottom:4px}
+#vActions button{height:49px;padding:0 23px;font-size:14px;white-space:nowrap}
+#vActions #vMain{background:var(--gold);color:#10151c;border:0}
+#vActions #vMain:hover{background:#ffe6b0}
+#vActions #vMain:after{content:'→';font-size:19px}
+#vCue{position:absolute;left:50%;top:65%;transform:translate(-50%,-50%);padding:6px 12px;border-radius:17px;background:#05121dca;font:12px var(--mono);color:var(--ice);white-space:nowrap}
+#vGuidance{position:absolute;top:47%;right:var(--pad);display:grid;justify-items:center;gap:9px;text-align:center;color:#f0fafa;font:11px var(--mono)}
+#vGuidance div{width:80px;height:80px;border:var(--br);border-radius:50%;background:linear-gradient(transparent 49%,#ffffff60 49% 51%,transparent 51%),linear-gradient(90deg,transparent 49%,#ffffff60 49% 51%,transparent 51%),#06121e91;position:relative}
+#vGuidance div:before{content:"";position:absolute;inset:34%;border:1px solid #5bffcd;border-radius:100%}
+#vGuidance i{position:absolute;left:50%;top:50%;margin:-4px;border-radius:50%;width:8px;height:8px;background:var(--gold)}
+#vBurn{position:absolute;bottom:33%;right:var(--pad);user-select:none;touch-action:none;color:var(--gold);border-color:var(--gold)}
+#vBurn:active{color:#111;background:var(--gold)}
+body.flying #blackout{transition:opacity .2s}
+body.flying #stick{z-index:1}
+@media(max-width:1210px){#keys{display:none}}
+@media(max-width:920px){
+ #vCaption{bottom:calc(102px + env(safe-area-inset-bottom))}
+ #vActions{flex-direction:column-reverse;align-items:stretch}
+ #vActions button{height:41px;padding-inline:18px}
+ #vTitle{font-size:38px}
+}
+@media(max-width:760px){
+ #vCaption{flex-direction:column;align-items:flex-start;bottom:calc(78px + env(safe-area-inset-bottom));gap:14px}
+ #vTitle{font-size:clamp(26px,8vw,36px);margin:2px 0}
+ #vLine{font-size:12px;max-width:41ch}
+ #vPhase,#vEyebrow{font-size:10px}
+ #vTools,#vTelemetry{top:calc(74px + env(safe-area-inset-top))}
+ #vTools button{font-size:11px;height:32px;padding-inline:12px}
+ #vTools svg{display:none}
+ #vReadings{gap:14px}
+ #vReadings b{font-size:14px}
+ #vReadings span{font-size:10px}
+ #vActions{flex-direction:row;gap:7px}
+ #vActions button{padding-inline:14px;font-size:13px}
+ #vGuidance{top:32%}
+ #vGuidance div{width:66px;height:66px}
+ #vBurn{bottom:39%;font-size:12px}
+ body.flying #stick{bottom:39%}
+ #vCue{top:56%;font-size:10px}
+ body:not(.flying) #dock button{font-size:12px;padding-inline:7px;gap:5px}
+ body:not(.flying) #dock svg{display:none}
+}
+@media(max-width:380px){
+ #vReadings{gap:9px}
+ #vReadings b{font-size:12px}
+ #vActions button{font-size:12px;padding-inline:10px}
+ body:not(.flying) #dock button{font-size:11px;padding-inline:4px}
+}
+@media(max-height:550px){
+ #vCaption{bottom:53px;gap:6px;flex-direction:row;align-items:end}
+ #vTitle{font-size:22px;margin:1px 0}
+ #vEyebrow,#vPhase,#vCue{display:none}
+ #vLine{font-size:11px}
+ #vTools,#vTelemetry{top:52px}
+ #vTools{flex-direction:row;gap:4px}
+ #vTools button{font-size:11px;height:29px;padding-inline:9px}
+ #vActions{flex-direction:row;gap:5px}
+ #vActions button{height:32px;font-size:12px;padding-inline:11px}
+ #vGuidance{right:24%;top:33%}
+ #vGuidance div{width:60px;height:60px}
+ body.flying #stick{bottom:34%}
+ #vBurn{bottom:36%}
+}
