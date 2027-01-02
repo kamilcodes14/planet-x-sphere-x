@@ -109,3 +109,9 @@ body:has(#gTrip:not([hidden])) :is(#planetLanding,#resetAngle,#labels){display:n
 #pxDock #pxExpedition:hover,#pxDock #pxVisit:hover{background:#ffe1a2;color:#0a0e12}
 @media(min-width:901px) and (max-width:1280px){#pxBar{gap:4px}#pxDock #pxBar :is(input,button,select){padding-inline:6px;font-size:11px}}
 @media(max-width:510px){#pxDock #pxBar{max-width:calc(100vw - 24px)}#pxDate{max-width:143px}#pxBar{padding:4px;gap:3px}#pxDock #pxBar :is(button,select){padding-inline:4px}}
+
+#pxFlightRoom iframe{position:absolute;inset:0}
+#pxFlightRoom iframe.current{transition:opacity .45s ease-in-out}
+#pxFlightRoom iframe.warming{opacity:0;pointer-events:none}
+#pxFlightRoom iframe.leaving{pointer-events:none}
+@media(prefers-reduced-motion:reduce){#pxFlightRoom iframe.current{transition:none}}

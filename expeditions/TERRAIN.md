@@ -57,3 +57,11 @@ Direct planet selections from the catalogue, discovery list or 3D flight start a
 The astronauts and station staff are fictional. Their movements are animated for the scale of the ramp and buildings. They do not simulate gait in reduced gravity, human radiation tolerance or the feasibility of a human mission. Walking on orbital decks assumes a fictional means of holding the crew to the floor. There are no established crewed bases on these other worlds.
 
 Exoplanet visits use the discovery data in the observatory catalogue. Planet images are artistic interpretations, and the visible-light instrument exercise uses synthetic data. The appearance and spectra do not establish the presence of land, oceans or an atmosphere. See the [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/) for measured parameters. The separate [Planet X](https://science.nasa.gov/solar-system/planet-x/) destination is hypothetical.
+
+## Field experiments and rendering
+
+The Moon vault models a hypothetical 300 g sample from one of three depth intervals. The amount collected is the assumed ice mass times the selected recovery fraction. Neutron suppression suggests hydrogen enrichment. It cannot determine the water yield at this site. The [LCROSS impact at Cabeus](https://science.nasa.gov/mission/lcross/) probed a different crater.
+
+The Mars growth chamber integrates the selected photon flux over an Earth day to estimate the daily light integral. Crop performance also depends on factors such as temperature, nutrients and spectrum. The oxygen experiment uses the mass balance for 2 CO₂ → 2 CO + O₂. The simulated suit uses separate oxygen reserves.
+
+Solar irradiance uses 1,361 W/m² at 1 AU and the inverse square of the approximate distance in AU. A moon shares its parent planet’s representative solar distance. Camera exposure adapts for visibility. The near-surface dust, heating effects, shadows, sky and crew motion illustrate the environment. They do not predict local weather, heat loads or safe operating conditions.

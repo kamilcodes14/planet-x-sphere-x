@@ -4,7 +4,7 @@ function makeHabitat(env){
  const {scene,id,low,addSpot,block,camera}=env,T=THREE,pi=Math.PI,H=pi/2,V=T.Vector3;
  const base=new T.Group(),rover=new T.Group(),gates=[],indicators={},wheels=[];
  scene.add(base,rover);
- const red=id==='mars', name=({moon:'ARTEMIS',mars:'ARES',mercury:'CALORIS',pluto:'TOMBAUGH',titan:'KRAKEN',europa:'CONAMARA',enceladus:'TIGER'})[id]||'OUTPOST';
+ const lunar=id==='moon',red=id==='mars', name=({moon:'ARTEMIS',mars:'ARES',mercury:'CALORIS',pluto:'TOMBAUGH',titan:'KRAKEN',europa:'CONAMARA',enceladus:'TIGER'})[id]||'OUTPOST';
  const title=name+'   /   01',accent=red?'#f1a43d':'#f47532';
  const stand={airlock:[0,6.1],hatch:[0,-2],command:[1.6,-4.2],lab:[-9.6,-4],greenhouse:[9.3,-4],oxygen:[8,-4.1],crew:[0,-12],medical:[0,-12],power:[14,9.3],antenna:[-15,4.3],rover:[-3.2,9]};
  const spot=(key,label,x,y,z)=>addSpot(key,label,x,y,z,key==='lander'?4.2:key==='rover'?3.5:3.2);
@@ -172,7 +172,7 @@ function makeHabitat(env){
   }
  }
  room(0,-4,8,8,3.65,'news');
- room(-8.5,-4,9,6,3.12,'e',true);
+ room(-8.5,-4,9,6,3.12,lunar?'en':'e',true);
  room(8.5,-4,9,6,3.12,'w',true);
  room(0,-12,6,8,3.13,'s');
  sign('02    /    FIELD LAB',-8.5,2.65,-.721,3.25,.53);
@@ -286,7 +286,8 @@ function makeHabitat(env){
  spot('command','Mission control',2,1.57,-6.48);
  // Geology clean bench, core samples, manipulator arm and microscope.
  block(-12.89,-6.88,-10.94,-1.17);
- block(-10.94,-6.86,-5.03,-5.82);
+ if(lunar){block(-10.94,-6.86,-9.77,-5.82);block(-7.23,-6.86,-5.03,-5.82)}
+ else block(-10.94,-6.86,-5.03,-5.82);
  box(-11.92,.51,-4,1.68,.93,5.47,blue);
  box(-11.91,1.02,-4,1.85,.13,5.5,white);
  for(let j=0;j<6;j++){
@@ -296,8 +297,8 @@ function makeHabitat(env){
  }
  screen('SPECTROMETER',-12.61,1.9,-4.63,1.91,H,1);
  sign('CORE STORAGE',-12.79,2.58,-2.16,1.5,.26,H);
- rack(-6,-6.43,0,1);rack(-7.35,-6.43,0,0);
- for(let j=0;j<3;j++){
+ rack(-6,-6.43,0,1);if(!lunar)rack(-7.35,-6.43,0,0);
+ for(let j=0;j<(lunar?1:3);j++){
   const x=-10.37+j*.94;
   cyl(x,1.29,-6.39,.364,1.91,pale);orb(x,2.22,-6.39,.36,.22,.36,steel);
   for(const y of [.57,1.14,2.07])cyl(x,y,-6.39,.379,.084,j===1?accent:blue);
@@ -318,6 +319,92 @@ function makeHabitat(env){
  }
  status('lab',-10.975,1.01,-4,H);
  spot('lab','Sample bench',-11,1.44,-4);
+ // A cut-and-cover vault behind the field laboratory. The pressure floor
+ // remains continuous with the lab, with excavated regolith piled overhead.
+ const systems={},livePanels=[];
+ function panel(key,x,y,z,w,ry,title,ready,running){
+  const mat=material(512,256,()=>{},true),ctx=mat.map.image.getContext('2d');
+  main.push('p',x,y,z,w,w/2,1,'#fff',0,ry,0,mat);
+  let last=-1;
+  livePanels.push(t=>{
+   const on=systems[key],stage=on?1+Math.floor(4*t):0;
+   if(stage===last)return;
+   last=stage;
+   ctx.fillStyle='#071421';ctx.fillRect(0,0,512,256);
+   ctx.font='bold 23px monospace';ctx.fillStyle='#9cbbd2';ctx.fillText(title,24,44,460);
+   ctx.fillStyle=on?'#86f1c8':'#ffc878';ctx.font='bold 39px monospace';ctx.fillText(on?running:ready,24,111,460);
+   for(let j=0;j<32;j++){
+    const level=on?12+57*(.5+.5*Math.sin(j*.31-t*4))**2:4;
+    ctx.fillStyle=j%4?'#325569':'#7898a9';ctx.fillRect(25+j*14.6,215,8,7);
+    ctx.fillStyle=on?'#78c9e1':'#535f6a';ctx.fillRect(25+j*14.6,205-level,8,level);
+   }
+   mat.map.needsUpdate=true
+  })
+ }
+ if(lunar){
+  room(-8.5,-12,9,10,3.51,'s');
+  block(-16,-20,-13.05,-7.49);block(-3.95,-20,-3.21,-7.49);block(-13,-20,-4,-17.05);
+  // Dress the buried roof with broken aggregate. The floor is not a
+  // natural cave and no location for a real excavation is implied.
+  const span=low?48:90,cover=new T.PlaneGeometry(1,1,span,span),pts=cover.attributes.position,colors=[];
+  for(let j=0;j<pts.count;j++){
+   const u=(j%(span+1))/span,v=Math.floor(j/(span+1))/span;
+   const x=-16+12.79*u,z=-7.32-12.68*v;
+   // The south edge joins the roof, never closing the tunnel into the lab.
+   const edge=Math.min(1,(x+16)/2.4,(-3.21-x)/.65,(20+z)/2.6);
+   const grain=rand()-.5,h=5.26+.14*Math.sin(x*2+z)+grain*.26-.99*Math.max(0,1-(-7.32-z)/1.14);
+   const value=.22+.105*grain;
+   pts.setXYZ(j,x,-.06+(h+.06)*Math.max(0,edge),z);
+   colors.push(value,value,value*1.08)
+  }
+  cover.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  cover.computeVertexNormals();
+  const berm=new T.Mesh(cover,new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:1,side:T.DoubleSide}));
+  berm.castShadow=berm.receiveShadow=true;base.add(berm);
+  sign('05  /  ICE VAULT',-8.5,2.762,-6.81,2.27,.39);
+  sign('02  /  FIELD LAB',-8.5,2.778,-7.18,2.27,.39,pi);
+  sign('WATER  /  05',-8.5,2.73,-16.76,3.2,.43);
+  block(-12.88,-16.85,-11.14,-8.2);block(-5.85,-16.85,-4.1,-8.2);
+  block(-11.16,-16.85,-5.84,-14.94);
+  // A vacuum oven, transfer pipe, cold trap and isolated storage bay.
+  for(const s of [-1,1]){
+   const X=-8.5+3.54*s;
+   for(let i=0;i<5;i++){
+    const z=-9-i*1.56;
+    cyl(X,.24,z,.57,.34,dark);cyl(X,1.36,z,.525,1.88,s<0?steel:teal);
+    orb(X,2.276,z,.52,.31,.52,pale);orb(X,.477,z,.52,.22,.52,pale);
+    for(let b=0;b<3;b++)cyl(X,.66+b*.689,z,.543,.088,b===1?(s<0?accent:blue):white);
+    cyl(X,2.58,z,.137,.213,steel);
+    rod(X,2.64,z,X,2.64,z-1.57,.068,pale);
+    box(X-s*.52,1.42,z,.11,.43,.49,rubber);
+    for(let n=0;n<5;n++)glow(X-s*.58,1.27+n*.064,z,.02,.039,.28,n<3?(s>0?green:orange):steel);
+   }
+   for(let i=0;i<5;i++){
+    const z=-8.37-i*1.7;
+    box(-8.5,3.26,z,8.77,.16,.15,blue);
+    glow(-8.5,3.155,z,3.56,.036,.11,warm);
+    glow(-8.5+s*1.34,.08,z,.038,.009,1.47,s<0?orange:ice);
+   }
+   for(const x of [-8.5+s*1.69,-8.5+s*2.2])rod(x,3.01,-7.33,x,3.01,-16.37,.066,s<0?accent:steel);
+   const x=-8.5+s*1.922;
+   cyl(x,.44,-15.99,.78,.71,blue);cyl(x,1.51,-15.99,.657,1.44,steel);
+   for(let i=0;i<9;i++)cyl(x,.862+i*.153,-15.99,.717,.063,s<0?ochre:teal);
+   cyl(x,2.221,-15.99,.709,.19,white);
+   orb(x,2.32,-15.99,.65,.242,.65,pale);
+   rod(x,2.51,-15.99,x,2.83,-15.99,.103,rubber);
+   rod(x,2.82,-15.99,-8.5,2.82,-15.99,.096,steel);
+   sign(s<0?'01  /  OVEN':'02  /  TRAP',x,1.67,-15.24,1.21,.237);
+  }
+  box(-8.5,.55,-15.89,2.32,.98,1.56,blue);
+  box(-8.5,1.06,-15.89,2.49,.08,1.64,white);
+  box(-8.5,1.76,-16.04,2.238,1.14,.179,rubber);
+  panel('vault',-8.5,1.76,-15.933,2.12,0,'VOLATILE RECOVERY','AWAITING CORE','FROST STORED');
+  for(let n=0;n<14;n++)box(-9.33+n*.127,1.122,-15.374,.101,.037,.096,n===11?accent:dark);
+  status('vault',-8.5,.82,-15.1,0);
+  stand.vault=[-8.5,-12.1];
+  spot('vault','Ice processing vault',-8.5,1.58,-15.03);
+ }
+
  // Two decks of hydroponic trays and a recirculating water manifold.
  block(10.77,-6.8,12.96,-1.2);
  block(5.25,-6.92,10.77,-5.9);
@@ -352,9 +439,27 @@ function makeHabitat(env){
   cyl(x,2.43,-1.74,.071,.17,dark);
   rod(x,2.5,-1.74,8,2.5,-1.74,.042,steel);
  }
- screen('OXYGEN   /   O₂',8,1.62,-2,1.15,pi,1);
+ if(red){
+  box(8,1.62,-2,1.28,.74,.112,black);
+  panel('oxygen',8,1.62,-2.061,1.15,pi,'OXYGEN   /   ISRU','STANDBY','O₂ RECOVERED');
+  // The flow indicator follows the actual completion flag.
+  box(10.94,1.56,-4.01,.104,.633,1.158,rubber);
+  panel('greenhouse',10.879,1.56,-4.01,1.066,-H,'HYDROPONICS','LIGHT SETUP','FLOW ACTIVE');
+  for(const s of [-1,1]){
+   const z=-4+s*.97;
+   rod(10.877,.2,z,10.877,2.37,z,.043,blue);
+   for(let i=0;i<7;i++){
+    const y=.46+.278*i;
+    cyl(10.877,y,z,.051,.046,steel);
+   }
+  }
+  const canopy=new T.PointLight(0xffadc4,.46,4.9,1.4);
+  canopy.position.set(10.88,2.66,-4);base.add(canopy);
+  livePanels.push(t=>{canopy.intensity=systems.greenhouse?.98+.028*Math.sin(t*3):.46});
+ }else screen('OXYGEN   /   O₂',8,1.62,-2,1.15,pi,1);
  sign(red?'CO₂    /    ISRU':'LIFE SUPPORT',8,2.23,-2.05,1.55,.27,pi);
  status('oxygen',8,.94,-2.02,pi);
+ if(red)status('greenhouse',10.864,1.164,-4,-H);
  spot('oxygen',red?'Oxygen generator':'Life support',8,1.51,-2.14);
  spot('greenhouse','Hydroponics',10.95,1.55,-4);
  // Four stacked crew bunks and a compact treatment bay.
@@ -503,13 +608,15 @@ function makeHabitat(env){
  portLight.position.set(0,3.42,5.8);
  base.add(suitLight,portLight);
  const previous=rover.position.clone();
- const inside=(x,z)=>(Math.abs(x)<=4&&z<0&&z>=-8)||(Math.abs(x)<=13&&z>=-7&&z<=-1)||(Math.abs(x)<=3&&z<-8&&z>=-16);
+ const inside=(x,z)=>(lunar&&x>=-13&&x<=-4&&z<=-7&&z>=-17)||(Math.abs(x)<=4&&z<0&&z>=-8)||(Math.abs(x)<=13&&z>=-7&&z<=-1)||(Math.abs(x)<=3&&z<-8&&z>=-16);
  function interact(key,on=true){
+  systems[key]=on;
   if(indicators[key])indicators[key].material.color.set(on?green:orange);
   if(on)for(const door of gates)if(door.key===key)door.time=1.39;
  }
  function update(t,dt){
   const pos=camera.position,indoor=inside(pos.x,pos.z)&&pos.y<3.8;
+  if(indoor)for(const refresh of livePanels)refresh(t);
   suitLight.position.set(pos.x,indoor?2.42:pos.y+.5,pos.z);
   suitLight.intensity=indoor?1.53:.34;
   for(const door of gates){

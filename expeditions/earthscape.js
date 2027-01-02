@@ -50,16 +50,17 @@ function makeCoastalTerrain(env){
   }
  }
  const meta=env.meta={utc:date.toISOString(),daylight:+date!==+epoch,dem:'Illustrative',
-  elevation:null,earthAltitude:null,sunAltitude:venus?null:Math.asin(sun.y)*360/tau};
+  ...expeditionSunlight(id,date,null,window.Astronomy),elevation:null,earthAltitude:null,sunAltitude:venus?null:Math.asin(sun.y)*360/tau};
  const haze=venus?0xe3a453:0xc2daea,density=venus?.00142:.00025;
  const previousFog=scene.fog;
  scene.fog=new T.FogExp2(haze,density);scene.add(root);
  const lamp=lights.sun,ambient=lights.hemi;
- lamp.position.copy(sun).multiplyScalar(82);lamp.intensity=venus?.47:1.91;
+ const incident=meta.solarFlux/1361*meta.exposure;
+ lamp.position.copy(sun).multiplyScalar(82);lamp.intensity=(venus?.25:1.91)*incident;
  lamp.color.setHex(venus?0xffad50:0xfff0d4);
  ambient.color.setHex(venus?0xffae59:0xb7d9ff);
  ambient.groundColor.setHex(venus?0xe29345:0xc4b398);
- ambient.intensity=venus?1.2:.88;
+ ambient.intensity=(venus?1.23:.88)*Math.sqrt(incident);
  if(lamp.shadow){lamp.shadow.normalBias=.03;lamp.shadow.bias=-.00012}
  // Distance proxy from a Voronoi joint, sampled into the alpha channel
  // once. The tiling joints form a field of offset basalt slabs.

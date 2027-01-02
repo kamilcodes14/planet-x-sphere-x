@@ -101,5 +101,25 @@ function makeApproach({id,low,renderer},station){
   }
   renderer.render(sky,view);renderer.autoClear=false;renderer.clearDepth();
  }
- return {space,dock,backdrop};
+ // Only render both scales during the short transition. The vehicle
+ // stays in a single metre-scale pass in front of both moving backgrounds.
+ let surface,plane,screen;
+ function nearField(layer,camera,weight){
+  if(!surface){
+   surface=new T.WebGLRenderTarget(1,1,{encoding:T.sRGBEncoding,depthBuffer:true});
+   plane=new T.Mesh(new T.PlaneGeometry(2,2),new T.MeshBasicMaterial({
+    map:surface.texture,depthTest:false,depthWrite:false,transparent:true
+   }));
+   screen=new T.OrthographicCamera(-1,1,1,-1,0,2);
+   plane.position.z=-1;
+  }
+  const canvas=renderer.domElement,scale=Math.min(1,Math.sqrt((low?320000:1550000)/(canvas.width*canvas.height)));
+  surface.setSize(Math.max(1,Math.round(canvas.width*scale)),Math.max(1,Math.round(canvas.height*scale)));
+  renderer.setRenderTarget(surface);renderer.autoClear=true;
+  renderer.render(layer,camera);
+  renderer.setRenderTarget(null);renderer.autoClear=false;
+  plane.material.opacity=weight;
+  renderer.render(plane,screen);renderer.clearDepth();
+ }
+ return {space,dock,backdrop,nearField};
 }

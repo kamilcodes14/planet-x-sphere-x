@@ -31,6 +31,25 @@ function createAtlas(THREE,catalogue,fields,epoch=null){
   const axis=state?fromScene.clone().multiply(new Q().fromArray(state.axis)):null;
   add(id,data.n,'Solar System','world',p,data.r*km,{diameter:2*data.r,ref,axis,spin:state?.spin,gm:data.gm});
  }
+ // Use the same heliocentric vectors as the telescope for the large
+ // main-belt targets. The standalone viewer uses its labelled reference epoch.
+ for(const id of ['ceres','sb20000002','sb20000004']){
+  const data=catalogue[id];if(!data)continue;
+  const ref=epoch?.states[id]?.ref||data.ref;
+  add(id,data.n,'Main belt','minor',orbital(ref),data.r*km,{
+   diameter:2*data.r,number:id==='ceres'?'Dwarf planet':'Asteroid',ref,
+   referenceOnly:!!epoch&&!epoch.states?.[id],
+   source:'https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr='+data.des
+  });
+ }
+ const saturn=objects.saturn;
+ const pole=saturn.axis||new Q().setFromEuler(new THREE.Euler(.24,0,-.26,'ZXY'));
+ const normal=new V(0,1,0).applyQuaternion(pole);
+ // A co-orbiting patch on the illuminated side of the A ring.
+ const sunward=saturn.pos.clone().normalize().negate();
+ if(normal.dot(sunward)<0)normal.negate();
+ const radial=sunward.projectOnPlane(normal).normalize().applyAxisAngle(normal,1.08);
+ saturn.ring={normal,radial,origin:saturn.pos.clone().addScaledVector(radial,saturn.r*2.18)};
  // A speculative destination only. Never use this illustrative location in the ephemeris.
  add('planetx','Planet X','Solar System','world',orbital([412,-255,127]),2.9*objects.earth.r,{hypothetical:true});
  add('solar','Solar System','Solar System','system',new V(),31*AU,{});

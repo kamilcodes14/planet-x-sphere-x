@@ -3,7 +3,7 @@
 const flightRoom=ui('pxFlightRoom');
 let flightWindow=null;
 const flightStars={hip32349:'sirius',hip71683:'alpha',hip91262:'vega'};
-const flightKeys=new Set(['sun','mercury','venus','earth','moon','mars','jupiter','saturn','uranus','neptune','planetx','betelgeuse','blackhole','andromeda',...photoKeys]);
+const flightKeys=new Set(['ceres','sb20000002','sb20000004','sun','mercury','venus','earth','moon','mars','jupiter','saturn','uranus','neptune','planetx','betelgeuse','blackhole','andromeda',...photoKeys]);
 function flightTarget(k){
  if(flightKeys.has(k))return k;
  if(Object.hasOwn(flightStars,k))return flightStars[k];
@@ -27,6 +27,9 @@ function flightEpoch(){
   states[k]={ref:[...eclipticArray(localPos[k]),...v],
    axis:(u.tilt||o).quaternion.toArray(),spin:u.mesh.rotation.y};
  }
+ for(const key of ['ceres','sb20000002','sb20000004']){
+  if(localPos[key])states[key]={ref:eclipticArray(localPos[key])};
+ }
  for(const key of [...Object.keys(flightStars),'betelgeuse']){
   stars[key]=eclipticArray(skyVectors[key]);
  }
@@ -35,7 +38,7 @@ function flightEpoch(){
 function leaveFlight(target){
  if(!flightRoom.open)return;
  flightRoom.close();
- flightWindow=null;flightRoom.replaceChildren();
+ flightWindow=null;clearTimeout(flightFallback);flightRoom.replaceChildren();
  previousClock=performance.now();
  if(target){
   const k=Object.keys(flightStars).find(key=>flightStars[key]===target)||target;
@@ -46,23 +49,53 @@ function startFlight(e){
  if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
  e.preventDefault();
  if(flightRoom.open)return;
- const frame=document.createElement('iframe');
+ openUniverse(selected);
+}
+function openUniverse(from,arrival='',region=''){
  updateSystem();
- frame.dataset.epoch=JSON.stringify(flightEpoch());
- frame.title='Planet X · Universe flight';
- frame.allow='fullscreen';frame.src='./universe.html#'+flightTarget(selected);
+ mountFlight('./universe.html#'+flightTarget(from),'Planet X · Universe flight',
+  {epoch:JSON.stringify(flightEpoch()),arrival,region});
+}
+// Keep the outgoing view in the compositor until its replacement has
+// produced a frame. Removing the old iframe releases its WebGL context.
+let flightFallback;
+function mountFlight(src,title,data){
+ const frame=document.createElement('iframe');
+ frame.title=title;frame.allow='fullscreen; microphone';frame.src=src;
+ Object.assign(frame.dataset,data);
+ const old=flightRoom.querySelector('iframe.current');
+ for(const item of flightRoom.querySelectorAll('iframe,button'))if(item!==old)item.remove();
+ if(old){
+  old.className='leaving';old.inert=true;
+  frame.className='current warming';
+ }else frame.className='current';
  const close=document.createElement('button');
  close.type='button';close.textContent='Back to observatory';close.onclick=()=>leaveFlight();
- flightRoom.replaceChildren(close,frame);flightRoom.showModal();
+ if(old)close.hidden=true;
+ flightRoom.append(close,frame);
+ if(!flightRoom.open)flightRoom.showModal();
  flightWindow=frame.contentWindow;
- frame.addEventListener('load',()=>frame.focus(),{once:true});
+ clearTimeout(flightFallback);
+ flightFallback=setTimeout(()=>{
+  if(flightWindow!==frame.contentWindow)return;
+  // Expose the child's diagnostic or retry UI if WebGL fails to start.
+  old?.remove();frame.classList.remove('warming');close.hidden=false;
+ },16000);
+}
+function revealFlight(){
+ const frame=flightRoom.querySelector('iframe.current');
+ if(!frame)return;
+ clearTimeout(flightFallback);
+ flightRoom.querySelector('button')?.remove();
+ const old=flightRoom.querySelector('iframe.leaving');
+ frame.classList.remove('warming');frame.focus();
+ if(old)setTimeout(()=>old.remove(),520);
 }
 for(const id of ['pxSkyTour','pxFlight'])ui(id).addEventListener('click',startFlight);
 flightRoom.oncancel=e=>{e.preventDefault();leaveFlight()};
 addEventListener('message',e=>{
  if(!flightWindow||e.origin!==location.origin||e.source!==flightWindow)return;
  if(e.data?.type==='px:flight-ready'){
-  flightRoom.querySelector('button')?.remove();
-  flightRoom.querySelector('iframe').focus();
+  revealFlight();
  }else if(e.data?.type==='px:return')leaveFlight(e.data.target);
 });

@@ -1,5 +1,20 @@
 // Expedition surfaces. Coordinates in metres, +X east, +Y zenith and −Z north.
 // Public source records, projections and interpretation limits in TERRAIN.md.
+// Normal irradiance before atmospheric absorption. For moons without
+// ephemerides in Astronomy Engine use their planet's heliocentric distance.
+// The inverse-square term is physical. The exposure adapts most of the way
+// to local sunlight, keeping the view readable even in the outer system.
+function expeditionSunlight(id,date,knownDistance,astro){
+ const [body,mean]={
+  earth:['Earth',1],moon:['Moon',1],mercury:['Mercury',.3871],venus:['Venus',.7233],
+  mars:['Mars',1.5237],europa:['Jupiter',5.203],titan:['Saturn',9.537],
+  enceladus:['Saturn',9.537],pluto:['Pluto',39.48]
+ }[id]||['Earth',1];
+ const distance=knownDistance||astro?.HelioDistance?.(body,date);
+ const sunDistance=distance||mean,ratio=1/(sunDistance*sunDistance);
+ const solarEstimate=!distance||['europa','titan','enceladus'].includes(id);
+ return {sunDistance,solarEstimate,solarFlux:1361*ratio,exposure:ratio**-.895};
+}
 function makeTerrain(env){
  if(env.id==="earth"||env.id==="venus")return makeCoastalTerrain(env);
  const {scene,camera,renderer,id,site={},lights,low}=env;
@@ -124,6 +139,7 @@ function makeTerrain(env){
  }
  const sun=snapshot.sun,earth=snapshot.earth?.clone().normalize()||null;
  const meta={utc:snapshot.date.toISOString(),daylight:+snapshot.date!==+epoch,
+  ...expeditionSunlight(id,snapshot.date,snapshot.distance,astro),
   dem:grid?(moon?'LRO · LOLA':'MGS · MOLA'):'Illustrative',elevation:grid?Math.round(zero):null,
   sunAltitude:Math.asin(sun.y)/rad,earthAltitude:earth?Math.asin(earth.y)/rad:null};
  env.meta=meta;
@@ -139,10 +155,13 @@ function makeTerrain(env){
  }
  keyLight.color.set(mars?0xffe5ce:titan?0xffd896:0xfff5e9);
  fill.color.set(skyLight);fill.groundColor.set(soilLight);
- const baseLight=night?.0:titan?.74:moon||mercury?2.8:1.54;
- const baseFill=night?.41:titan?1.02:moon||mercury?.69:.81;
+ const incident=meta.solarFlux/1361*meta.exposure;
+ // A diffuse amber sky dominates on Titan. Hard shadows and little
+ // indirect fill are characteristic of an airless surface.
+ const baseLight=night?0:incident*(titan?.39:moon?2.58:mercury?2.03:1.54);
+ const baseFill=night?.29:(titan?1.45:moon||mercury?.46:ice?.63:.76)*Math.sqrt(incident);
  keyLight.intensity=baseLight;fill.intensity=baseFill;
- const fog0=titan?.0021:mars?.000178:id==='pluto'?.00015:.000036;
+ const fog0=titan?.0027:mars?.000224:id==='pluto'?.00015:0;
  scene.fog=new T.FogExp2(haze,fog0);
  const skyGroup=new T.Group();group.add(skyGroup);
  const textures=[];
@@ -164,25 +183,89 @@ function makeTerrain(env){
   map.needsUpdate=true;textures.push(map);return map;
  }
  const dust=grain();
- function surfaceMaterial(tint,bump){
-  // Three r128 expects linear material colours before sRGB output.
-  const albedo=new T.Color(tint).convertSRGBToLinear().multiplyScalar((mars||ice) ? .73 : 1);
-  const mat=new T.MeshPhongMaterial({color:albedo,vertexColors:true,specular:0x030303,shininess:5,bumpMap:dust,bumpScale:bump});
+ // The packed grain map drives albedo, roughness and a millimetre-scale
+ // height field. Evaluate the same relief derivatives for every light so
+ // stones, wind ripples and ice seams catch grazing light at any azimuth.
+ function surfaceMaterial(tint,stone){
+  const albedo=new T.Color(tint).convertSRGBToLinear().multiplyScalar(ice?.74:mars?.67:1.14);
+  const mat=new T.MeshStandardMaterial({
+   color:albedo,vertexColors:true,metalness:0,roughness:ice?.68:.94,
+   bumpMap:dust,bumpScale:stone?.0026:ice?.0036:.006
+  });
+  mat.defines={FIELD_STONE:Number(stone),FIELD_ICE:Number(ice),FIELD_SAND:Number(titan||mars&&!ice),FIELD_TITAN:Number(titan)};
   mat.onBeforeCompile=s=>{
-   s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
-    vec2 p=vUv;
-    vec3 a=texture2D(bumpMap,p).rgb;
-    vec3 b=texture2D(bumpMap,p*.14+vec2(.345,.26)).rgb;
-    vec3 c=texture2D(bumpMap,p*.035+.027*b.rg).rgb;
-    float regolith=.6*a.r+.43*b.g+.68*c.r+.43*texture2D(bumpMap,p*.004).g;
-    float crack=1.-smoothstep(.014,.068,abs(c.r-.46));
-    diffuseColor.rgb*=.39+.55*regolith-.11*crack;
-    diffuseColor.rgb*=vec3(1.+.16*(b.b-.5),1.,1.-.14*(b.b-.5));
+   s.vertexShader='varying vec3 fieldPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    #ifdef USE_INSTANCING
+     fieldPoint=(instanceMatrix*vec4(position,1.)).xyz;
+    #else
+     fieldPoint=position;
+    #endif
+   `);
+   s.fragmentShader='varying vec3 fieldPoint;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+    vec2 point=fieldPoint.xz;
+    #if FIELD_STONE
+     point+=fieldPoint.y*vec2(.62,-.83);
+    #endif
+    vec2 p=point/4.2;
+    // Decorrelate octaves to suppress repeating square grain patterns.
+    vec3 broad=texture2D(bumpMap,p*.0034).rgb;
+    vec3 middle=texture2D(bumpMap,p*.022+vec2(.017,.006)*broad.rb).rgb;
+    vec3 small=texture2D(bumpMap,mat2(.088,.124,-.124,.088)*p+vec2(.27,.83)).rgb;
+    vec3 fine=texture2D(bumpMap,p+vec2(.35,.87)).rgb;
+    float edge=1.-smoothstep(.028,.15,abs(middle.g-.42));
+    float clear=1.-smoothstep(14.,48.,length(vViewPosition));
+    float relief=.61*fine.r+1.16*small.g+1.62*middle.r;
+    float grit=.38*(fine.r-.5)+.38*(small.g-.5)+.17*(middle.r-.5);
+    float tint=.54*middle.b+.46*broad.g;
+    float tone=.98+grit+.66*(tint-.5);
+    #if FIELD_STONE
+     float bed=sin(fieldPoint.y*46.+middle.g*3.1+point.x*4.3);
+     float layer=smoothstep(.6,.95,bed);
+     tone*=.86+.18*small.b-.18*layer;
+     relief-=layer*1.25;
+    #else
+     #if FIELD_SAND
+      // Wind-driven ripples, fading on compacted or rocky ground.
+      float dune=smoothstep(.19,.73,broad.g+.17*middle.b);
+      float phase=dot(point,vec2(7.2,24.7))+broad.r*21.+middle.g*1.94;
+      float crest=pow(.5+.5*sin(phase),2.)*dune*clear;
+      relief+=crest*1.53;
+      tone+=.18*crest-.16*edge*(1.-dune);
+      #if FIELD_TITAN
+       tone*=.48+.95*broad.b;
+      #else
+       diffuseColor.rgb*=mix(vec3(.52,.58,.65),vec3(1.13,1.02,1.),smoothstep(.18,.68,tint));
+      #endif
+     #elif FIELD_ICE
+      float vein=(1.-smoothstep(.006,.054,abs(middle.g+.065*small.r-.5)))*clear;
+      relief-=vein*2.8;
+      tone*=1.-.36*vein;
+      diffuseColor.rgb*=mix(vec3(.75,.87,1.),vec3(1.,.95,.90),tint);
+     #else
+      float pit=1.-smoothstep(.01,.26,small.r+.16*(fine.r-.5));
+      relief-=pit*1.6;
+      tone-=.19*pit+.04*edge;
+     #endif
+     // Radial scouring beyond the edge of the 6.7 m hardstand.
+     vec2 blast=point-vec2(14.,21.);
+     float reach=length(blast);
+     float ray=texture2D(bumpMap,blast/max(.1,reach)*.19+.002*middle.rg).r;
+     float scour=(1.-smoothstep(6.7,12.+8.*ray,reach))*smoothstep(6.25,7.,reach);
+     tone*=1.-(.26-.39*ray)*scour;
+     relief*=1.-.48*scour;
+    #endif
+    diffuseColor.rgb*=max(.12,tone);
+   `).replace('#include <roughnessmap_fragment>',`
+    float roughnessFactor=clamp(roughness+.19*(small.b-.5)+.18*(.5-middle.g),.35,1.);
+   `).replace('#include <normal_fragment_maps>',`
+    float micro=relief*bumpScale;
+    normal=perturbNormalArb(-vViewPosition,normal,vec2(dFdx(micro),dFdy(micro)),faceDirection);
    `);
   };
   return mat;
  }
- const groundMaterial=surfaceMaterial(groundTint,ice?.004:.006);
+ const groundMaterial=surfaceMaterial(groundTint,false);
  const extent=moon?7200:18000,half=low?116:194,w=2*half+1;
  const positions=new Float32Array(w*w*3),colors=new Float32Array(w*w*3),uvs=new Float32Array(w*w*2);
  const indices=(w*w<65535?new Uint16Array(half*half*24):new Uint32Array(half*half*24));
@@ -232,7 +315,7 @@ function makeTerrain(env){
  // A field of irregular outcrops. Several base meshes vary the silhouette
  // and each stone has independent erosion, aspect, orientation and albedo.
  const phantom=new T.Object3D();
- const tint=new T.Color(),stonemat=surfaceMaterial(groundTint,.006);
+ const tint=new T.Color(),stonemat=surfaceMaterial(groundTint,true);
  for(let j=0;j<5;j++){
   const geo=new T.IcosahedronGeometry(1,j<3?0:1);
   const g=geo.attributes.position,c=new Float32Array(g.count*3);
@@ -272,12 +355,12 @@ function makeTerrain(env){
  // Treat the sky as infinitely distant. Use a tangent-space tangent to
  // preserve the solar angular diameter when the field of view changes.
  const skyU={
-  sun:{value:sun},size:{value:.00465047/(snapshot.distance||({europa:5.2,enceladus:9.5,titan:9.5}[id]||1))},
+  sun:{value:sun},size:{value:.00465047/meta.sunDistance},
   grain:{value:dust},storm:{value:0},time:{value:0},air:{value:mars?1:titan?2:id==='pluto'?3:0},
   surface:{value:new T.Color(haze).convertSRGBToLinear()}
  };
  const skyShader=new T.ShaderMaterial({
-  uniforms:skyU,side:T.BackSide,depthWrite:false,depthTest:false,
+  uniforms:skyU,defines:{SKY_STEPS:low?5:9},side:T.BackSide,depthWrite:false,depthTest:false,
   vertexShader:`
    varying vec3 dir;
    void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
@@ -290,6 +373,35 @@ function makeTerrain(env){
    varying vec3 dir;
    float layer(vec2 p){
     return texture2D(grain,p*.00390625).g;
+   }
+   // March through a stratified, drifting aerosol layer. The scale
+   // heights set the falloff, but the density field is illustrative.
+   vec3 scatter(vec3 sky,vec3 v,float daylight){
+    if(v.y<-.025)return sky;
+    bool titan=air==2;
+    float scaleHeight=titan?20000.:11100.;
+    float path=min(4.2,1./max(.12,v.y))/float(SKY_STEPS);
+    vec3 stepV=v*path,point=cameraPosition/scaleHeight+.5*stepV;
+    point.xz-=vec2(.00074,.00021)*time;
+    vec3 scatterColor=titan?vec3(.77,.335,.061):vec3(.98,.635,.397);
+    vec3 sum=vec3(0.);
+    float phase=pow(max(dot(v,sun),0.),8.);
+    float optical=titan?.67:.21+.83*storm;
+    float transmission=1.;
+    for(int j=0;j<SKY_STEPS;j++){
+     float height=max(0.,point.y);
+     vec3 m=point*vec3(6.,16.,6.);
+     // Two decorrelated horizontal noise slices form a 3D field.
+     vec2 p=m.xz+vec2(17.,33.)*floor(m.y);
+     float sampleN=mix(layer(p),layer(p+vec2(17.,33.)),smoothstep(0.,1.,fract(m.y)));
+     float rho=exp(-height)*(.32+1.41*sampleN);
+     float lost=1.-exp(-rho*optical*path);
+     float direct=.46*phase*daylight*exp(-rho*optical);
+     sum+=transmission*lost*scatterColor*(.39+.18*height+direct);
+     transmission*=1.-lost;
+     point+=stepV;
+    }
+    return transmission*sky+sum;
    }
    void main(){
     vec3 v=normalize(dir);
@@ -310,6 +422,9 @@ function makeTerrain(env){
      sky*=.9+.23*clouds;
      if(air==1)sky+=nearSun*nearSun*vec3(.16,.41,.71)*(1.-smoothstep(.02,.23,sun.y));
      sky=mix(sky,surface*(.48+.68*clouds),storm*.87);
+     sky=scatter(sky,v,daylight);
+     // Match the near-horizontal view to the same haze as distant ridges.
+     sky=mix(surface,sky,smoothstep(.0,air==2?.29:.115,high));
      rgb=mix(rgb,sky,.076+.924*daylight);
     }else if(air==3){
      rgb+=surface*exp(-high*8.);

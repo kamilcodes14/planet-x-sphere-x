@@ -314,12 +314,12 @@ function makeShip(env){
     gl_Position=projectionMatrix*modelViewMatrix*vec4(v,1.);
    }`,
   fragmentShader:`
-   varying vec2 p;uniform float time,drive;
+   varying vec2 p;uniform float time,drive,spread;
    void main(){
     float z=1.-p.y;
     float edge=sin(56.55*p.x+17.*z+sin(7.*time-17.*z));
     float ripple=.48*sin(36.*z-36.*time+edge*5.)+.18*sin(108.*z-33.*time+12.*edge);
-    float mach=.15+.56*pow(.5+.5*cos(30.*z+.33*edge),4.);
+    float mach=(1.-spread)*(.15+.71*pow(.5+.5*cos(30.*z+.33*edge),4.));
     vec3 c=mix(vec3(1.,.42,.09),vec3(.37,.76,1.),smoothstep(.35,.88,p.y));
     c+=vec3(.47,.26,.12)*(1.+ripple+mach)*p.y;
     gl_FragColor=vec4(c,pow(p.y,1.35)*drive*(.5+.33*ripple+.24*mach+.11*edge));
@@ -365,30 +365,64 @@ function makeShip(env){
   }
   thermal.finish();
  }
- // Re-entry glow around the heat shield, trailing upwards along the hull.
- const entry=new T.Mesh(new T.SphereGeometry(1,40,32),new T.ShaderMaterial({
-  transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-  uniforms:{time:{value:0},heat:{value:0}},
-  vertexShader:`
-   varying vec2 p;varying float limb;
-   void main(){
-    p=uv;vec3 v=position;
-    v.xz*=1.+.6*p.y;
-    vec4 mv=modelViewMatrix*vec4(v,1.);
-    limb=1.-max(0.,dot(normalize(normalMatrix*normal),normalize(-mv.xyz)));
-    gl_Position=projectionMatrix*mv;
-   }`,
-  fragmentShader:`
-   varying vec2 p;varying float limb;uniform float time,heat;
-   void main(){
-    float w=sin(p.x*119.38+sin(40.*p.y-31.*time)+5.*sin(44.*p.x+time*4.));
-    vec3 c=mix(vec3(1.,.16,.025),vec3(1.,.95,.50),smoothstep(.58,.90,limb));
-    float mask=(.21+pow(limb,2.6))*smoothstep(.0,.58,.63-p.y+.085*w);
-    gl_FragColor=vec4(c,heat*mask*(1.41+.44*w));
-   }`
- }));
- entry.scale.set(4.08,7.7,4.08).multiplyScalar(robot?.55:1);
- entry.position.y=robot?4.16:7.68;root.add(entry);
+ // An incandescent bow shock wraps the blunt shield. The hottest layer
+ // hugs the nose, while a streaked, transparent wake expands aft. Brightness
+ // is illustrative; the timeline supplies a heat envelope, not a temperature.
+ let entry;
+ if(!vacuum){
+  const noise=new Uint8Array(128*128);
+  for(let i=0;i<noise.length;i++)noise[i]=random()*256;
+  const turbulence=new T.DataTexture(noise,128,128,T.LuminanceFormat);
+  turbulence.wrapS=turbulence.wrapT=T.RepeatWrapping;
+  turbulence.magFilter=turbulence.minFilter=T.LinearFilter;turbulence.needsUpdate=true;
+  entry=new T.Mesh(new T.CylinderGeometry(1,1,1,low?64:112,44,true),new T.ShaderMaterial({
+   transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+   uniforms:{time:{value:0},heat:{value:0},noiseMap:{value:turbulence}},
+   vertexShader:`
+    varying vec2 st;
+    varying float limb;
+    uniform float heat,time;
+    void main(){
+     st=uv;
+     vec2 dir=position.xz;
+     float arc=min(1.,uv.y*8.)*1.57079633;
+     float f=max(0.,uv.y-.125)/.875;
+     float h=-.36+1.05*(1.-cos(arc))+f*16.;
+     float phase=uv.x*6.283185;
+     float turbulence=sin(phase*21.+13.*f-time*5.)+.55*sin(phase*41.-29.*f+time*3.);
+     float r=4.14*sin(arc)+f*(2.82+heat+.4*turbulence);
+     vec3 v=vec3(dir.x*r,h,dir.y*r);
+     vec4 mv=modelViewMatrix*vec4(v,1.);
+     vec3 n=normalMatrix*vec3(dir.x*sin(arc),-cos(arc)-.22*step(.001,f),dir.y*sin(arc));
+     limb=1.-clamp(dot(normalize(n),normalize(-mv.xyz)),0.,1.);
+     gl_Position=projectionMatrix*mv;
+    }`,
+   fragmentShader:`
+    varying vec2 st;
+    varying float limb;
+    uniform float heat,time;
+    uniform sampler2D noiseMap;
+    void main(){
+     float f=max(0.,st.y-.125)/.875;
+     vec2 p=vec2(st.x,f-.39*time);
+     float w=texture2D(noiseMap,p*vec2(1.,.052)).r;
+     float sheet=texture2D(noiseMap,p*vec2(3.,.19)+vec2(.011*w,.02)).r;
+     float grain=texture2D(noiseMap,p*vec2(7.,.42)+.004*sheet).r;
+     float ribbons=.56*w+.31*sheet+.13*grain;
+     float streak=smoothstep(.42,.8,ribbons);
+     float shock=exp(-f*17.);
+     float front=1.-smoothstep(.085,.24,st.y);
+     float edge=pow(limb,2.7);
+     float reach=.08+.43*heat+.45*ribbons;
+     float stream=(.04+.85*streak+.38*edge)*(1.-smoothstep(0.,reach,f));
+     vec3 hot=mix(vec3(1.,.23,.045),vec3(1.,.91,.63),shock*(.35+.57*ribbons));
+     vec3 trail=mix(vec3(1.,.20,.05),vec3(.45,.41,.88),smoothstep(.22,.83,f));
+     vec3 flux=hot*shock*(.55+front+.82*edge)+trail*stream;
+     gl_FragColor=vec4(flux,heat*(.88+.26*grain));
+    }`
+  }));
+  entry.frustumCulled=false;entry.scale.setScalar(robot?.53:1);root.add(entry);
+ }
  const shadow=new T.Mesh(new T.PlaneGeometry(robot?5:10,robot?5:10),new T.MeshBasicMaterial({
   map:glowMap,color:0x000000,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
  }));
@@ -418,17 +452,7 @@ function makeShip(env){
   }
   cloth.finish();
  }
- const grains=low?490:1260,particles=new T.BufferGeometry();
- const attr=new Float32Array(grains*3),motion=new Float32Array(grains*4);
- for(let i=0;i<grains;i++){
-  motion.set([random()*TAU,.38+random()*.8,random(),.48+random()],4*i);
- }
- particles.setAttribute('position',new T.BufferAttribute(attr,3).setUsage(T.DynamicDrawUsage));
- const dust=new T.Points(particles,new T.PointsMaterial({
-  color:id==='mars'?0xe7a36b:id==='earth'?0xb7ac94:['europa','pluto','enceladus'].includes(id)?0xcfe7f5:0xb5afa8,
-  map:glowMap,size:vacuum?.146:.94,depthWrite:false,transparent:true
- }));
- dust.frustumCulled=false;root.add(dust);
+ const spray=robot?null:makeLandingSpray(env,root,random);
  function update(t,dt,s){
   const {gear,ramp:open,chute,heat,alt,space}=s;
   const throttle=robot?0:s.thrust;
@@ -452,24 +476,118 @@ function makeShip(env){
   plumeMat.uniforms.time.value=t;plumeMat.uniforms.drive.value=Math.sqrt(output);
   glowMat.opacity=Math.sqrt(output);
   for(const sprite of bells)sprite.visible=flame.visible;
-  jetLight.intensity=output*3.7;
-  entry.visible=heat>.005;shield.visible=entry.visible&&chute<.03&&gear<.1;
-  entry.material.uniforms.heat.value=heat;entry.material.uniforms.time.value=t;
+  const reentry=!!entry&&space&&heat>.005&&chute<.03&&gear<.1;
+  shield.visible=reentry;
+  if(entry){
+   entry.visible=reentry;
+   entry.material.uniforms.heat.value=heat;entry.material.uniforms.time.value=t;
+  }
+  jetLight.intensity=reentry?heat*9:output*3.7;
   shadow.visible=!space&&alt<8;shadow.position.y=.014-alt;
   shadow.material.opacity=.86*Math.max(0,1-alt/8);
-  dust.visible=!space&&s.dust>.006;
-  if(dust.visible){
-   dust.position.y=.075-alt;
-   dust.material.opacity=s.dust*(vacuum?.94:.37);
-   for(let i=0;i<grains;i++){
-    const k=i*4,a=motion[k],v=motion[k+1],u=(t*motion[k+3]+motion[k+2])%1;
-    const r=1.45+v*u*(vacuum?12:9);
-    attr[i*3]=Math.sin(a)*r;attr[i*3+2]=Math.cos(a)*r;
-    attr[i*3+1]=vacuum?u*(1-u)*1.94*v:Math.pow(u,1.5)*v*2.2;
-   }
-   particles.attributes.position.needsUpdate=true;
-  }
+  spray?.(dt,s);
  }
  update(0,0,{gear:1,ramp:0,chute:0,heat:0,thrust:0,space:false,dust:0,alt:0});
  return {root,update};
+}
+
+// The pad is solid. Most ejecta come from the regolith just beyond its
+// edge, with a lighter film of particles blown off the deck itself. Speeds
+// and grain sizes are visual parameters, not an erosion prediction.
+function makeLandingSpray({id,site,low},root,random){
+ const T=THREE,{g,rho}=KestrelPilot.create(id,100,site?.id);
+ const capacity=low?960:2340,onEarth=id==='earth',air=rho>.0001;
+ const path=new Float32Array(capacity*10),positions=new Float32Array(capacity*3);
+ const data=new Float32Array(capacity*3),geometry=new T.BufferGeometry();
+ const dynamic=array=>new T.BufferAttribute(array,3).setUsage(T.DynamicDrawUsage);
+ geometry.setAttribute('position',dynamic(positions));
+ geometry.setAttribute('grain',dynamic(data));
+ const polar=id==='mars'&&site?.id==='polar',ice=polar||['europa','enceladus','pluto'].includes(id);
+ const tint=ice?0xd2dfea:id==='mars'?0xe3a070:id==='titan'?0xc2864a:onEarth?0xd8c8ad:0xc9c5bf;
+ const mat=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,uniforms:{tone:{value:new T.Color(tint)},screen:{value:1}},
+  vertexShader:`
+   uniform float screen;
+   attribute vec3 grain;
+   varying vec2 weights;
+   void main(){
+    vec4 v=modelViewMatrix*vec4(position,1.);
+    gl_Position=projectionMatrix*v;
+    float diameter=grain.x*screen*projectionMatrix[1][1]/max(.06,-v.z);
+    weights=vec2(grain.y*min(1.,diameter),grain.z);
+    gl_PointSize=clamp(diameter,1.,105.);
+   }`,
+  fragmentShader:`
+   varying vec2 weights;
+   uniform vec3 tone;
+   void main(){
+    vec2 p=gl_PointCoord*2.-1.;
+    float r=dot(p,p);
+    float edge=max(0.,1.-r);
+    float mask=mix(smoothstep(.04,.7,edge),edge*edge*edge,weights.y);
+    gl_FragColor=vec4(tone*(.93-.14*p.y),weights.x*mask);
+   }`
+ });
+ const dust=new T.Points(geometry,mat),size=new T.Vector2();
+ dust.name='Kestrel ejecta';dust.visible=false;dust.frustumCulled=false;root.add(dust);
+ dust.onBeforeRender=renderer=>{mat.uniforms.screen.value=.5*renderer.getDrawingBufferSize(size).y};
+ let count=0,pending=0;
+ function emit(i,strength,dt){
+  // A small amount of loose material on a prepared Earth launch pad.
+  const deck=onEarth||random()<.22;
+  const cloud=air&&random()<(rho<.01?.27:.56);
+  const a=random()*Math.PI*2,dx=Math.sin(a),dz=Math.cos(a);
+  const r=deck?1.7+random()*2.8:6.73+random()*1.1;
+  const jet=(.84+.16*Math.cos(4*a+Math.PI))*Math.sqrt(strength);
+  const speed=(cloud?4.5:7.4)*(1+random())*jet;
+  const vy=(cloud?1.86:1.3)*(.36+random())*jet;
+  const b=i*10;
+  path[b]=r*dx;path[b+1]=r*dz;
+  path[b+2]=speed*dx;path[b+3]=speed*dz;path[b+4]=vy;
+  path[b+5]=-random()*dt;
+  path[b+6]=cloud?1.9+random()*1.7:.039+random()**3*.082;
+  path[b+7]=(deck?.67:1)*(cloud?.235:.90)*(.68+random()*.34);
+  path[b+8]=cloud?1.15+random()*1.25:2*vy/g;
+  path[b+9]=cloud?1:0;
+ }
+ function update(dt,s){
+  if(s.space||s.alt>32||!g||(!dt&&s.ramp===1)){
+   count=pending=0;dust.visible=false;return;
+  }
+  const pulse=Math.max(0,Math.min(1,s.thrust,s.dust));
+  if(!count&&!pulse)return;
+  dt=Math.min(.2,Math.max(0,dt));
+  pending+=dt*capacity*pulse*(onEarth?.53:air?1.55:3);
+  const extra=Math.min(capacity-count,Math.floor(pending));
+  pending%=1;
+  for(let i=0;i<extra;i++)emit(count++,pulse,dt);
+  let live=0;
+  for(let i=0;i<count;i++){
+   const b=i*10;
+   path[b+5]+=dt;
+   const age=path[b+5],life=path[b+8],u=age/life;
+   if(u>=1)continue;
+   const cloud=path[b+9];
+   const drag=cloud?.67+.53*Math.sqrt(rho):air?.42*Math.sqrt(rho):0;
+   const range=drag?(1-Math.exp(-age*drag))/drag:age;
+   // Coarse grains follow a gravity-limited arc, even on a low-g moon.
+   // Fine atmospheric dust is advected in the turbulent wake.
+   const h=cloud?path[b+4]*range+.42*u*u:age*(path[b+4]-.5*g*age);
+   const dx=path[b]+range*path[b+2]+(cloud?age*.62:0);
+   const dz=path[b+1]+range*path[b+3];
+   const k=live*3;
+   positions[k]=dx;positions[k+2]=dz;
+   positions[k+1]=h+(onEarth?.03:dx*dx+dz*dz<45?.05:-.105);
+   data[k]=path[b+6]*(cloud?.44+1.15*u:1);
+   data[k+1]=path[b+7]*Math.min(1,10*u)*(1-u*u)*Math.max(0,Math.min(1,(24-Math.hypot(dx,dz))/6));
+   data[k+2]=cloud;
+   if(live!==i)path.copyWithin(live*10,b,b+10);
+   live++;
+  }
+  count=live;dust.visible=count>0;dust.position.y=-s.alt;
+  geometry.setDrawRange(0,count);
+  geometry.attributes.position.needsUpdate=true;
+  geometry.attributes.grain.needsUpdate=true;
+ }
+ return update
 }

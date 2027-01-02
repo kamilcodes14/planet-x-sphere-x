@@ -10,6 +10,7 @@ function makeCrewmate({low,accent=0xe8752e,number=1}={}){
  const black=0x101621,dark=0x192332,light=0xe7e8dd,steel=0x93a5ae,boot=0x283039;
  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.72,metalness:.035});
  const root=new T.Group(),batches=new Map(),unit=new V(0,1,0);
+ root.name='Kestrel crew '+number;
  const group=(parent,x=0,y=0,z=0)=>{
   const node=new T.Group();node.position.set(x,y,z);parent.add(node);return node
  };
@@ -68,11 +69,16 @@ function makeCrewmate({low,accent=0xe8752e,number=1}={}){
   p[2]+=.005*gauss(.038,.082,.018,.02)-.005*gauss(.031,.105,.022,.01)+.002*gauss(.029,.121,.025,.009);
  },32);
  form(head,skin,[[.054,.002,.007,.083],[.061,.013,.015,.087],[.066,.012,.018,.092],[.074,.010,.016,.091],[.096,.008,.011,.087],[.122,.010,.007,.084],[.132,0,0,.08]]);
- // Mouth with a subtle smile and a shaded lower lip.
- ball(head,lip,0,.034,.087,.019,.0047,.003);
+ // Articulate the lips and eyebrows without rebuilding the face.
+ // The cadence is illustrative, not a transcription of a voice.
+ const mouth=group(head,0,.037,.089),opening=group(mouth),lower=group(mouth),brows=group(head);
+ mouth.name='Mouth';opening.name='Lip aperture';brows.name='Brows';
+ ball(opening,0x371b20,0,-.004,.0008,.020,.006,.0022);
+ ball(opening,0xe3d9c9,0,-.001,.002,.013,.0017,.001);
+ ball(lower,lip,0,-.003,.0004,.018,.0038,.0028);
  for(const s of [-1,1]){
-  ball(head,lip,.009*s,.039,.087,.012,.0028,.0024,.15*s);
-  seam(head,0x532a27,.0011,[[0,.037,.090],[s*.015,.038,.089],[s*.024,.041,.085]]);
+  ball(mouth,lip,.009*s,.002,0,.012,.0028,.0024,.15*s);
+  seam(mouth,0x532a27,.0011,[[0,0,.002],[s*.015,.001,.0005],[s*.024,.004,-.004]]);
   ball(head,skin,.01*s,.063,.092,.008,.005,.008);
   ball(head,blush,.008*s,.060,.098,.003,.0017,.002);
   ball(head,skin,s*.072,.082,-.001,.012,.024,.014,-s*.15);
@@ -80,13 +86,13 @@ function makeCrewmate({low,accent=0xe8752e,number=1}={}){
   ball(head,dark,s*.08,.088,.006,.008,.011,.008);
   ball(head,steel,s*.085,.088,.008,.004,.006,.006);
   const eye=group(eyes,.031*s,0,-.003);eye.rotation.y=.4*s;
-  // Eyes and lids are on one hinge, the eyebrows remain on the skull.
+  // The eyelids close independently of the brow arch.
   ball(eye,0xe5dad0,0,-.001,-.004,.015,.0055,.005);
   ball(eye,iris,0,0,0,.0056,.0055,.0019);
   ball(eye,0x1d191b,0,0,.0013,.0028,.0036,.001);
   ball(eye,0xfaffff,-.0016,.0012,.0021,.0013,.0012,.0007);
   seam(eye,hair,.0012,[[-s*.014,-.002,-.001],[-s*.006,.003,.0006],[s*.004,.004,.0002],[s*.015,0,-.001]]);
-  seam(head,hair,.0027,[[s*.015,.118,.089],[s*.028,.122,.085],[s*.04,.123,.078],[s*.052,.119,.068]]);
+  seam(brows,hair,.0027,[[s*.015,.118,.089],[s*.028,.122,.085],[s*.04,.123,.078],[s*.052,.119,.068]]);
  }
  // Swept hairline, short curls or a tied-back bun.
  const cut=idx===1?.006:.012;
@@ -148,6 +154,7 @@ function makeCrewmate({low,accent=0xe8752e,number=1}={}){
  const joints=[];
  for(const s of [-1,1]){
   const thigh=group(body,.091*s),calf=group(thigh,0,-.417),foot=group(calf,0,-.408);
+  foot.name=s<0?'Left shoe':'Right shoe';
   const arm=group(chest,.196*s,.351),forearm=group(arm,0,-.276),hand=group(forearm,0,-.233);
   joints.push({s,thigh,calf,foot,arm,forearm,hand});
   form(thigh,suit,[[-.444,.061,.056],[-.39,.07,.066],[-.365,.077,.075],[-.338,.073,.074],[-.29,.077,.077],[-.15,.091,.105],[-.06,.093,.109],[.018,.088,.092],[.055,.067,.077]]);
@@ -199,28 +206,65 @@ function makeCrewmate({low,accent=0xe8752e,number=1}={}){
  batches.clear();
  const height=[.995,1.033,.978][idx];
  root.scale.set(height,height,height);
- function pose({t=0,walk=0,cycle=0,gesture='idle',look=0}={}){
+ function pose({t=0,walk=0,cycle=0,gesture='idle',look=0,talking=false,attentive=false,slope=0,seated=false}={}){
   const phase=cycle*pi*2,step=Math.sin(phase),breath=Math.sin(2.55*t+idx),wave=gesture==='wave',work=gesture==='work';
   const blink=(t+.871*number)%4.14;
   eyes.scale.y=1-.965*Math.max(0,1-Math.abs(blink-.13)/.096);
-  head.rotation.set(work?.28:.03*breath,look+.052*Math.sin(.98*t+idx),.026*Math.sin(1.3*t),'YXZ');
+  const pulse=talking?Math.max(0,.43+.26*Math.sin(25.8*t)+.19*Math.sin(36*t+idx)+.17*Math.sin(6*t)):0;
+  const nod=talking?.048*Math.sin(7.2*t+idx):0;
+  opening.scale.y=.06+pulse;lower.position.y=-.0082*pulse;
+  mouth.scale.x=1-.18*pulse+(wave?.075:0);
+  brows.position.y=(attentive?.00185:0)+.003*pulse+(wave?.0022:0);
+  brows.rotation.z=attentive?.019*Math.sin(t*.92+number):0;
+  head.rotation.set((work?.28:.03*breath)+nod-(attentive?.021:0),look+(attentive?.018:.052)*Math.sin(.98*t+idx),.026*Math.sin(1.3*t),'YXZ');
   head.position.y=.48+.0018*breath;
   body.position.x=.018*Math.sin(phase+.6)*walk;
   body.rotation.y=-.085*step*walk;
   chest.rotation.set(.041*walk+.025*Number(work)+.005*breath,.155*step*walk,.009*breath-.017*step*walk);
-  let length=0;
-  for(const {s,thigh,calf,foot,arm,forearm,hand} of joints){
-   const swing=s*step*walk,lift=Math.max(0,s*Math.cos(phase))*walk;
-   const angle=-.052-.39*swing-.35*lift,bend=.105+.70*lift;
-   thigh.rotation.x=angle;calf.rotation.x=bend;foot.rotation.x=-angle-bend+.26*lift;
-   length=Math.max(length,.417*Math.cos(angle)+.408*Math.cos(angle+bend));
+  if(seated){
+   // Pressure seat, cushion top at 0.647 m. Keep the pelvis on the
+   // same support as suit size varies. Hands rest just above the lap.
+   const side=idx===0?-1:1;
+   body.position.set(0,.647/height+.103,0);
+   chest.rotation.set(.19+.016*breath,.1*side,-.135*side);
+   head.rotation.x+=.043;
+   for(const {s,thigh,calf,foot,arm,forearm,hand} of joints){
+    thigh.rotation.x=-1.47;calf.rotation.x=1.25;foot.rotation.x=.22;
+    arm.rotation.set(-.10,0,.146*s);
+    forearm.rotation.set(-1.18,-s*.23,-s*.34);
+    hand.rotation.set(.19,s*.18,-s*.18);
+   }
+   return
+  }
+  // Anchor the stance foot on the ramp. When the hatch is low, the
+  // compressed height of the figure changes the slope in local space.
+  const grade=Math.tan(slope)*height/root.scale.y,pitch=Math.atan(grade);
+  const stance=.56,travel=1.14*stance/height,ankle=.084/Math.cos(pitch);
+  if(grade)body.rotation.y=0;
+  body.position.y=.823+ankle-walk*(.035+.019*Math.cos(phase*2)+.15*Math.abs(grade));
+  for(const joint of joints){
+   const u=(cycle+(joint.s===1?.5:0))%1,f=(u-stance)/(1-stance);
+   joint.z=walk*travel*(u<stance?.5-u/stance:f*f*(3-2*f)-.5);
+   joint.lift=u<stance?0:Math.sin(pi*f)*walk;
+   joint.floor=ankle+joint.z*grade+.113*joint.lift;
+   body.position.y=Math.min(body.position.y,joint.floor+Math.sqrt(.824**2-joint.z**2));
+  }
+  for(const {s,thigh,calf,foot,arm,forearm,hand,z,lift,floor} of joints){
+   const swing=z*2/travel,drop=body.position.y-floor;
+   const bend=Math.acos(T.MathUtils.clamp((drop*drop+z*z-.417**2-.408**2)/(2*.417*.408),-1,1));
+   thigh.rotation.x=Math.atan2(-z,drop)-Math.atan2(.408*Math.sin(bend),.417+.408*Math.cos(bend));
+   calf.rotation.x=bend;foot.rotation.x=-thigh.rotation.x-bend-pitch+.19*lift;
    const greeting=wave&&s===1;
    arm.rotation.set(work?-.58:greeting?-.23:.39*swing+.018*breath,0,
     s*(greeting?1.23:work?.28:.094+.015*Math.sin(1.71*t+idx)),'ZXY');
    forearm.rotation.set(greeting?-.28:work?-1:-.21-Math.max(0,-swing)*.21,0,greeting?1.75+.22*Math.sin(t*6):work?-s*.29:0,'ZXY');
    hand.rotation.set(0,greeting?H:work?s*.27:0,greeting?.16*Math.sin(t*6):0);
+   if(talking&&!greeting&&!work&&s===1){
+    arm.rotation.x=-.22+.056*breath;arm.rotation.z=.24;
+    forearm.rotation.set(-1.19+nod*3,-.23,-.06);
+    hand.rotation.set(.17+nod,.72,.28);
+   }
   }
-  body.position.y=length+.084;
  }
  pose();
  return {root,pose};

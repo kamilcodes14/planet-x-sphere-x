@@ -116,9 +116,15 @@ function makeAstronaut({low=false,accent=0xe8752e,number=1}={}){
   box(head,gray,.138*s,.081,.042,.063,.063,.083,[0,.29*s,.12*s]);
   for(const [z,r,c] of [[.084,.026,ink],[.1,.019,lamp]])cyl(head,c,.151*s,.08,z,r,.023,r,[H,.28*s,0]);
  }
- // A curved visor reflects a simplified horizon. Its highlights move with
- // both the helmet and the eye position, including in first-person views.
+ // An aluminized gold visor, lit from the scene's solar direction. The
+ // crew shares one local environment probe. The reduced-detail path
+ // shades a procedural horizon using the same Sun and ambient colour.
+ const visor={
+  lightDir:{value:new V(-.66,.6,.45).normalize()},air:{value:new T.Color(0,0,0)},
+  panorama:{value:null},captured:{value:false},glint:{value:1}
+ };
  const glass=new T.Mesh(new T.SphereGeometry(1,low?22:36,low?16:24),new T.ShaderMaterial({
+  uniforms:visor,
   vertexShader:`varying vec3 n,v;
    void main(){
     vec4 p=modelViewMatrix*vec4(position,1.);
@@ -126,18 +132,29 @@ function makeAstronaut({low=false,accent=0xe8752e,number=1}={}){
     gl_Position=projectionMatrix*p;
    }`,
   fragmentShader:`varying vec3 n,v;
+   uniform samplerCube panorama;
+   uniform bool captured;
+   uniform vec3 lightDir,air;
+   uniform float glint;
    void main(){
     vec3 N=normalize(n),V=normalize(v);
     vec3 r=reflect(-V,N)*mat3(viewMatrix);
-    float horizon=r.y+.055*sin(9.*r.x+3.*r.z)+.02*sin(25.*r.x+23.*r.z)+.009*sin(57.*r.z);
-    vec3 gold=vec3(1.,.46,.09);
-    vec3 ground=gold*(.25+.65*exp(-abs(horizon)*4.1))+.06*cos(12.*r.z+16.*r.x);
-    vec3 sky=mix(vec3(.17,.075,.047),vec3(.027,.018,.02),smoothstep(0.,.8,r.y));
-    vec3 c=mix(ground,sky,smoothstep(-.025,.02,horizon));
-    c+=vec3(1.,.85,.46)*.49*exp(-abs(horizon)*31.);
-    float sun=max(0.,dot(r,normalize(vec3(-.66,.6,.45))));
-    c+=vec3(1.,.87,.61)*(pow(sun,25.)*.9+pow(sun,220.));
-    c+=gold*.58*pow(1.-max(0.,dot(V,N)),2.);
+    vec3 gold=vec3(1.,.59,.22);
+    vec3 c;
+    if(captured){
+     vec3 env=textureCube(panorama,r).rgb;
+     c=gold*pow(max(env,vec3(0.)),vec3(.455))*1.34+vec3(.024,.017,.009);
+    }else{
+     float h=r.y+.055*sin(9.*r.x+3.*r.z)+.02*sin(25.*r.x+23.*r.z)+.009*sin(57.*r.z);
+     vec3 ground=gold*(.25+.55*exp(-abs(h)*4.1))+.054*cos(12.*r.z+16.*r.x);
+     vec3 sky=mix(vec3(.17,.075,.047),vec3(.027,.018,.02),smoothstep(0.,.8,r.y))+air*gold;
+     c=mix(ground,sky,smoothstep(-.025,.02,h));
+     c+=vec3(1.,.85,.46)*.49*exp(-abs(h)*31.);
+    }
+    float sun=clamp(dot(r,lightDir),0.,1.);
+    c+=vec3(1.,.87,.61)*glint*(pow(sun,37.)*.8+pow(sun,510.)*1.6);
+    float rim=1.-clamp(dot(V,N),0.,1.);
+    c+=gold*.52*rim*rim;
     gl_FragColor=vec4(c,1.);
    }`
  }));
@@ -147,6 +164,8 @@ function makeAstronaut({low=false,accent=0xe8752e,number=1}={}){
  for(const s of [-1,1]){
   const thigh=joint(hip,s*.106,0,0),shin=joint(thigh,0,-.412,0),boot=joint(shin,0,-.412,0);
   const arm=joint(back,s*.236,.39,0),fore=joint(arm,0,-.289,0),hand=joint(fore,0,-.235,0);
+  boot.name=s<0?'Left boot':'Right boot';
+  hand.name=s<0?'Left glove':'Right glove';
   sides.push({s,thigh,shin,boot,arm,fore,hand});
   // Pressure garment and knee protection.
   layer(thigh,cloth,[[-.415,.078,.084],[-.343,.086,.077,0,.65],[-.321,.094,.091],[-.303,.083,.076,0,.52],[-.288,.097,.09],[-.264,.093,.088],[-.195,.1,.099],[-.108,.105,.112],[-.074,.094,.099,0,.7],[-.046,.111,.109],[-.006,.099,.105]],.004);
@@ -213,24 +232,54 @@ function makeAstronaut({low=false,accent=0xe8752e,number=1}={}){
   fragmentShader:'varying vec2 coord;void main(){gl_FragColor=vec4(.002,.004,.007,.65*pow(max(0.,1.-dot(coord,coord)),2.));}'
  }));
  root.add(contact);
- function pose({t=0,walk=0,cycle=0,gesture='idle',look=0,slope=0}={}){
-  const ph=tau*cycle,amp=walk,breath=Math.sin(t*1.92+number*1.75),working=gesture==='work',wave=gesture==='wave';
+ function pose({t=0,walk=0,cycle=0,gesture='idle',look=0,slope=0,light=0,stride=1.14,
+  airborne=false,storm=false,seated=false,driver=false,talking=false}={}){
+  const ph=tau*cycle,amp=walk,breath=Math.sin(t*1.92+number*1.75),service=gesture==='service';
+  const working=gesture==='work'||service,wave=gesture==='wave',lean=storm?.14:0;
   const pitch=Math.max(-.57,Math.min(.57,slope)),grade=Math.tan(pitch),ankle=.115/Math.cos(pitch);
+  contact.visible=!seated&&!airborne;
+  if(seated){
+   // Seat cushion top at 1.274 m. The pelvis rests just above it and
+   // both boots clear the 0.993 m footwell. Front of the rover is -Z.
+   hip.position.set(0,1.426,0);
+   back.rotation.set(driver?.108:.03,0,.007*breath);
+   head.rotation.set((driver?.06:-.01)+.023*breath,(driver?.076:.34)*Math.sin(t*.84+number),0);
+   for(const {s,thigh,shin,boot,arm,fore,hand} of sides){
+    thigh.rotation.x=-1.767;shin.rotation.x=1.50;boot.rotation.x=.267;
+    arm.rotation.set(driver?-1.045:-.305,0,s*(driver?.032:.09));
+    fore.rotation.set(driver?-.39:-1.2,s*(driver?-.04:-.26),0);
+    hand.rotation.set(driver?.19:-.10,0,-.18*s);
+   }
+   return
+  }
+  // As gravity falls a stride lasts longer and the boots spend a
+  // smaller fraction of the cycle on the ground. The landing ramp uses
+  // conservative steps (light = 0) irrespective of destination.
+  const stance=.56-.173*light,travel=stride*stance;
   hip.position.y=.931+ankle-.115-amp*(.028+.018*Math.cos(ph*2-.35)+.14*Math.abs(grade));
+  hip.position.y-=service?.202:lean*.18;
   hip.position.x=.023*amp*Math.sin(ph);
-  back.rotation.set(.024+.013*breath+.064*amp+(working?.26:0),.1*amp*Math.cos(ph),.014*breath+.021*amp*Math.sin(ph));
-  head.rotation.set((working?.32:-.025)+.022*breath,look+.085*Math.sin(.89*t+number)-.55*back.rotation.y,-.02*breath);
+  back.rotation.set(.024+.013*breath+.064*amp+(service?.59:working?.26:lean),.1*amp*Math.cos(ph),.014*breath+.021*amp*Math.sin(ph));
+  head.rotation.set((working?.32:storm?.135:-.025)+.022*breath+(talking?.041*Math.sin(8*t):0),look+.085*Math.sin(.89*t+number)-.55*back.rotation.y,-.02*breath);
   contact.rotation.x=-H-pitch;contact.position.set(0,.009+.025*grade,.025);
+  let clearance=1;
   // Both boots must stay within reach, especially on the last step off a ramp.
   for(const side of sides){
-   const u=((cycle+(side.s===1?.5:0))%1+1)%1,f=(u-.56)/.44;
-   const z=amp*(u<.56?.3192-1.14*u:-.3192+.6384*f*f*(3-2*f));
+   const u=((cycle+(side.s===1?.5:0))%1+1)%1,f=(u-stance)/(1-stance);
+   const z=amp*travel*(u<stance?.5-u/stance:f*f*(3-2*f)-.5);
    side.z=z;
-   side.swing=amp*(u<.56?0:Math.sin(PI*f));
-   side.floor=ankle+.128*side.swing+z*grade;
-   hip.position.y=Math.min(hip.position.y,side.floor+Math.sqrt(.823**2-z*z));
+   side.swing=amp*(u<stance?0:Math.sin(PI*f));
+   side.floor=ankle+(.128+.067*light)*side.swing+z*grade;
+   clearance=Math.min(clearance,side.swing);
   }
+  hip.position.y+=.146*clearance;
+  for(const side of sides)hip.position.y=Math.min(hip.position.y,side.floor+Math.sqrt(.823**2-side.z**2));
   for(const {s,thigh,shin,boot,arm,fore,hand,z,swing,floor} of sides){
+   if(airborne){
+    thigh.rotation.x=-.43+s*.21;shin.rotation.x=.72-s*.14;boot.rotation.x=.02;
+    arm.rotation.set(-.25,0,.71*s);fore.rotation.set(-.52,0,.05*s);hand.rotation.set(0,0,0);
+    continue
+   }
    const drop=hip.position.y-floor;
    const bend=Math.acos(Math.min(1,Math.hypot(drop,z)/.824));
    thigh.rotation.x=Math.atan2(-z,drop)-bend;
@@ -239,7 +288,10 @@ function makeAstronaut({low=false,accent=0xe8752e,number=1}={}){
    arm.rotation.set(.03+.022*breath+z*1.27,0,s*(.12+.022*breath));
    fore.rotation.set(-.225-.35*amp,0,0);
    hand.rotation.set(-.07,0,0);
-   if(working){
+   if(service){
+    arm.rotation.set(-.44+.13*breath*s,-.08*s,.08*s);
+    fore.rotation.set(-.45+.22*breath*s,-.16*s,0);hand.rotation.x=.15+.18*breath;
+   }else if(working){
     arm.rotation.set(-.16+.13*breath*s,-.15*s,.105*s);
     fore.rotation.set(-1.19-.15*breath*s,-.25*s,0);
     hand.rotation.x=-.24+.15*breath;
@@ -250,5 +302,5 @@ function makeAstronaut({low=false,accent=0xe8752e,number=1}={}){
    }
   }
  }
- pose();return {root,pose};
+ pose();return {root,pose,visor};
 }

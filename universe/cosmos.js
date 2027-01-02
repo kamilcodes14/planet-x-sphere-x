@@ -163,6 +163,12 @@ function createCosmos(canvas,atlas,fly,invalidate){
   });
  }
  function prepare(o){
+  if(o.type==='minor'){
+   if(!o.mesh){
+    o.light=new V();o.mesh=makeMinorBody(o,software||mobile);worlds.add(o.mesh)
+   }
+   return
+  }
   if(o.type==='world'){
    if(!o.mesh){
     o.light=new V(-.84,.39,.50);
@@ -255,7 +261,7 @@ function createCosmos(canvas,atlas,fly,invalidate){
   const s=new T.Sprite(new T.SpriteMaterial({map:glowTexture,color:o.color||(o.id==='sun'?0xffc483:o.type==='lens'?0xff9d65:0xc7ddff),blending:T.AdditiveBlending,depthWrite:false,transparent:true}));
   o.glow=s;glows.add(s);
  }
- let lens=null;
+ let lens=null,ringPatch;
  const buffer=new T.WebGLRenderTarget(2,2,{depthBuffer:true});
  const present=shaderQuad('uniform sampler2D frame; void main(){gl_FragColor=texture2D(frame,uv0);}',{frame:{value:buffer.texture}});
  function resize(){
@@ -384,6 +390,11 @@ function createCosmos(canvas,atlas,fly,invalidate){
   renderer.render(glows,camera);
   planets.update(atlas.utc?0:t/1000,exposure);
   renderer.render(worlds,camera);
+  const atRings=fly.view==='rings'&&fly.target===objects.saturn&&p.distanceTo(objects.saturn.ring.origin)<atlas.km*.8;
+  if(atRings){
+   if(!ringPatch)ringPatch=makeRingPatch(atlas,software||mobile);
+   ringPatch(renderer,camera,p,t)
+  }
   if(drawHole){
    if(!lens)lens=createLens();
    const h=Math.ceil(Math.min(canvas.height,Math.sqrt((software?(moving?68000:360000):moving?560000:1500000)/camera.aspect)));
@@ -396,7 +407,7 @@ function createCosmos(canvas,atlas,fly,invalidate){
    present.material.transparent=true;present.material.premultipliedAlpha=true;
    renderer.render(present,flat);
   }
-  return {settling:settling||Math.abs(exposure-goal)>.012,animate:drawHole||list.some(o=>o.mesh?.visible),heavy:!!cloudsHere.length||drawHole};
+  return {settling:settling||Math.abs(exposure-goal)>.012,animate:atRings||drawHole||list.some(o=>o.mesh?.visible),heavy:!!cloudsHere.length||drawHole};
  }
  return {render,prepare,camera,resize,renderer,software,clouds};
 }

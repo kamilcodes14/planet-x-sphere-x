@@ -30,6 +30,7 @@ const block=(x,z,X,Z,on)=>walls.push({x,z,X,Z,on});
 const storage='px-expedition-3/'+key+'/'+site.id;
 const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const copilot=makeCopilot({get,save,toast});
 let survival=get('px-survival')===true;
 const empty=()=>({done:[],notes:[],oxygen:100,charge:100,dose:0,elapsed:0,failure:false});
 let state=get(storage)||empty();
@@ -42,6 +43,8 @@ const tasks=orb?[
  ['sample',w.station],['station','Deploy field instruments'],['lab','Analyze the sample'],['power','Restore array power'],
  ['oxygen',id==='mars'?'Produce oxygen':'Check life support'],['antenna','Send the survey report']
 ];
+if(id==='mars')tasks.splice(4,0,['greenhouse','Tune the grow lights']);
+if(id==='moon')tasks.splice(3,0,['vault','Extract water from the lunar core']);
 const next=()=>tasks.find(([k])=>!done(k));
 let yaw=0,pitch=orb?.11:.04,up=0,lift=0,speed=0,t=0,driving=false,storm=false,mode='',lock=false,pin='',nearby='',progress=0,paused=false;
 let zoomed=false;
@@ -88,18 +91,21 @@ function init(){
  for(const k of state.done)base.interact(k,true);
  fx?.deploy(done('station'));fx?.drill(done('sample'));
  voyage=makeVoyage(env,{w,key,base,land,fx,$,show,held,stick,close,sheet,p,row,primary,datum,h,toast,get,save,transfer,icon,host,link,regions,destinations,
-  fly:()=>notifyHost('px:orbit'),
+  fly:()=>voyage.depart(()=>notifyHost('px:orbit'),'3D flight'),
+  follow:()=>follow,
+  callout:message=>copilot.callout(message),
   rest:()=>{state.oxygen=100;storeState()},
   returnToField:()=>{
    pin='';driving=false;mode='';stage.focus();
    if(orb)setView(0,4.4,0,.11);
-   else setView(env.pad.x-6.5,env.pad.z+5.8,.28,.035);
+   else setView(...env.people.spawn());
+   pos.y=env.height(pos.x,pos.z);
    renderHUD();
   }
  });
  configure();inputs();renderHUD();
  step(0);
- show('loader',false);notifyHost('px:flight-ready');
+ show('loader',false);requestAnimationFrame(()=>notifyHost('px:flight-ready'));
 }
 function configure(){
  $('world').textContent=w.name;
@@ -110,7 +116,7 @@ function configure(){
  $('classic').textContent=orb?'Emergency escape':'Original lander';
  show('classic',host&&['mars','moon','jupiter'].includes(key));$('classic').onclick=()=>notifyHost('px:classic');
  show('flight',host);
- $('flight').onclick=()=>notifyHost('px:orbit');
+ $('flight').onclick=()=>voyage.depart(()=>notifyHost('px:orbit'),'3D flight');
  $('main').onclick=action;$('objective').onclick=()=>mode?probeHelp():approach(pin||next()?.[0]);
  $('shipButton').onclick=()=>{
   if(mode)return toast('Finish the instrument run before boarding.');
@@ -158,7 +164,7 @@ function nearest(){
  for(const s of Object.values(spots)){
   s.d=meters(s.p);
   s.hidden=orb?(s.k==='repair'&&indoor||s.k!=='airlock'&&s.k!=='repair'&&!indoor):
-    indoor!==['hatch','lab','greenhouse','command','crew','medical','oxygen'].includes(s.k);
+    indoor!==['hatch','lab','greenhouse','command','crew','medical','oxygen','vault'].includes(s.k);
   if(s.hidden||s.d>s.reach||driving&&!['sample','station','antenna','power','lander'].includes(s.k))continue;
   const dot=(pos.x-s.p.x)*Math.sin(yaw)+(pos.z-s.p.z)*Math.cos(yaw);
   const score=s.d-(dot/Math.max(.01,s.d))*1.15-(pin===s.k?1.3:0);
@@ -193,7 +199,7 @@ function values(rows){
  const tag=JSON.stringify(rows);if(v.dataset.tag===tag)return;v.dataset.tag=tag;
  v.replaceChildren(...rows.map(([k,x])=>{const el=document.createElement('div');const a=document.createElement('b'),b=document.createElement('span');a.textContent=x;b.textContent=k;el.append(a,b);return el}));
 }
-const actions={hatch:'Suit up & exit',probe:'Deploy probe',scan:'Scan spectrum',shield:'Raise shield',airlock:'Enter base',antenna:'Use relay',lander:'Board lander',station:'Deploy sensors',sample:'Collect sample',lab:'Analyze sample',rover:'Drive rover',repair:'Repair array'};
+const actions={vault:'Extract ice',hatch:'Suit up & exit',probe:'Deploy probe',scan:id==='jupiter'?'Sound storm':'Scan spectrum',shield:'Raise shield',airlock:'Enter base',antenna:'Use relay',lander:'Board lander',station:'Deploy sensors',sample:'Collect sample',lab:'Analyze sample',rover:'Drive rover',repair:'Repair array'};
 const scanName={remote:'Start survey',blackhole:'Run clock test',earth:'Start Earth scan',sun:'Launch solar probe',star:'Scan starlight',venus:'Launch aerostat',europa:'Launch sub',titan:'Fly drone'};
 function renderHUD(){
  if(!base||voyage?.active())return;
@@ -306,16 +312,34 @@ function jump(){
 }
 function crewBriefing(n){
  const role=['','Flight commander','Science officer','Habitat engineer'][n];
- const task=n===1?next()?.[0]:n===2?(orb?'probe':base.inside(pos.x,pos.z)?'lab':'sample'):'oxygen';
+ const surface=!orb&&!base.inside(pos.x,pos.z);
+ const task=n===1?next()?.[0]:n===2?(orb?'probe':base.inside(pos.x,pos.z)?'lab':'sample'):id==='moon'?'vault':'oxygen';
  sheet(role,w.name+' · Kestrel crew');
  if(n===1){
   p(task?'Our next objective is “'+next()[1]+'”. I can mark the location for you.':'All objectives are complete. Your field records are in the mission log.');
  }else if(n===2){
   p(orb?w.brief:done('sample')?w.scan:'We need a sample before we can run the analysis. '+w.brief);
- }else p('We monitor the air supply inside the habitat. You can check the life support equipment in the greenhouse.');
+ }else if(id==='moon')p('The regolith above the vault provides shielding. We heat the core and collect water vapour in a cold trap. Check the analysis before extraction.');
+ else p('We monitor the air supply inside the habitat. You can check the life support equipment in the greenhouse.');
+ if(surface&&n<=2){
+  const order=env.people.order(n);
+  for(const [key,label,detail] of [['follow','Follow me','Accompany me on this traverse'],['stay','Wait here','Hold position'],['work','Resume duties','Return to the survey']]){
+   if(order!==key)row(label,detail,()=>{
+    if(env.people.order(n,key)){
+     close();
+     const reply=key==='follow'?'I’ll follow you.':key==='stay'?'Holding position.':'Returning to the survey.';
+     toast(role+' · '+reply);env.people.speak(n,2);copilot.callout(reply)
+    }
+   });
+  }
+ }
  const target=task==='lab'&&!done('sample')?'sample':task;
  if(target&&spots[target])primary('Locate '+spots[target].label,()=>{close();approach(target,true)});
  else primary('Mission log',journal);
+ if(copilot.voiceAvailable)row('Listen to briefing','Read aloud on this device',()=>{
+  const text=body.querySelector('p')?.textContent;
+  if(text){close();env.people.speak(n,text.length/14);copilot.say(text)}
+ },'sound');
  row('Ask SpaceMind','Discuss the mission and research',assistant,'sound');
 }
 function inputs(){
@@ -355,6 +379,7 @@ function inputs(){
   if(e.ctrlKey||e.metaKey||e.altKey||!$('sheet').hidden)return;
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
   held.add(e.code);if(e.repeat)return;
+  if(e.code==='KeyP')return assistant('What am I looking at?');
   if(voyage.active())return voyage.keypress(e.code);
   if(e.code==='KeyV'&&!$('personView').hidden)$('personView').click();
   if(e.code==='KeyE')action();if(e.code==='Space')jump();
@@ -406,7 +431,7 @@ function survivalTick(dt){
  }
  if(state.failure)state.charge=Math.max(0,state.charge-dt*.2);
  if(state.dose>=100||state.oxygen<=0||state.charge<=0){
-  state.dose=0;state.charge=state.oxygen=100;state.failure=false;state.elapsed=0;mode='';driving=false;progress=0;base.setProbe?.(0);fx?.dive(0);
+  state.dose=0;state.charge=state.oxygen=100;state.failure=false;state.elapsed=0;mode='';driving=false;progress=0;base.setProbe?.(0);fx?.dive(0);fx?.fly(0,true);
   setView(0,orb?4.4:-2);storeState();
   sheet('Rescue complete','Survival training');p('A reserve limit was reached. The safety system returned you to shelter and replenished your emergency supplies. Your survey data was retained.');primary('Resume mission',close);
  }
@@ -431,10 +456,9 @@ function positionCamera(){
  }else if(mode&&id==='europa'){
   fx.dive(progress||.001);view=fx.ocean;
  }else if(mode&&id==='titan'){
-  camera.position.set(-33-53*progress,20+175*progress,25-80*progress);
-  camera.lookAt(-54,0,-90);
+  fx.fly(progress);
  }
- env.people.field({t,pos,yaw,pitch,lift,orb,base,blocked,mode,driving,follow:follow&&!zoomed});
+ env.people.field({t,pos,yaw,pitch,lift,orb,base,blocked,mode,driving,storm,gravity:w.g,rover:base.rover,follow:follow&&!zoomed});
  camera.updateMatrixWorld();
 }
 function draw(){if(voyage?.active())voyage.draw(0);else renderer.render(view||scene,camera)}
@@ -491,23 +515,31 @@ function row(title,detail,fn,ico='arrow',art){
  b.insertAdjacentHTML('beforeend',icon(ico));return b;
 }
 function sheet(title,caption){
+ if(selectedPanel==='SpaceMind')copilot.stop();
  selectedPanel=title;held.clear();show('notice',false);show('sheet',true);show('curtain',true);
  $('title').textContent=title;$('caption').textContent=caption;
  body.replaceChildren();body.scrollTop=0;
 }
 function close(){
  if($('sheet').hidden)return;
+ if(selectedPanel==='SpaceMind')copilot.stop();
  selectedPanel='';show('sheet',false);show('curtain',false);held.clear();stage.focus();renderHUD();
 }
 function switchWorld(k,site){
  storeState();
  const dest=k+(site?'/'+site:'');
  if(location.hash==='#'+dest){close();return}
- location.replace(location.pathname+'#'+dest);
+ close();
+ if(!host){location.replace(location.pathname+'#'+dest);return}
+ voyage.depart(()=>{
+  storeState();
+  parent.postMessage({type:'px:transfer',from:key,target:k,region:site||''},location.origin);
+ },worlds[k].name);
 }
 addEventListener('hashchange',()=>location.reload());
 function destinations(){
  sheet('Expeditions','Planet X · '+Object.keys(worlds).length+' destinations');
+ if(host)row('Explore the universe','Ring flights, main belt, stars and galaxies',()=>$('flight').click(),'planet');
  if(voyage.active())row('Flight plan','Kestrel · Descent and docking controls',voyage.menu,'map');
  if(key==='mars')row('Change landing site',site.name+' · 5 regions',regions,'map');
  for(const [label,keys] of [
@@ -516,6 +548,12 @@ function destinations(){
  ]){
   h(label);
   for(const k of keys)row(worlds[k].name,worlds[k].zone+' · '+worlds[k].station,()=>k===key&&k!=='mars'?close():k==='mars'?regions():switchWorld(k),k===key?'check':'arrow',k).classList.toggle('sel',k===key);
+ }
+ if(host){
+  h('Close flybys');
+  for(const [target,name,label] of [['rings','Saturn’s rings','Fly among simulated ice fragments'],['ceres','Main asteroid belt','Ceres, Pallas and Vesta']]){
+   row(name,label,()=>{storeState();voyage.depart(()=>parent.postMessage({type:'px:excursion',from:key,target},location.origin),name)},'planet')
+  }
  }
  row('Exoplanets',Object.keys(remoteCatalogue).length+' worlds · Orbital surveys',()=>{
   sheet('Exoplanets','Artist impressions · Simulated observatories');
@@ -549,9 +587,13 @@ function navigation(){
  ctx.fillStyle='#b2eaff';ctx.font='20px monospace';ctx.fillText(orb?'01  /  DECK':'N ↑     '+(Math.abs(x-340)>329||Math.abs(y-170)>164?'YOU ARE OFF MAP':'YOU · BLUE'),21,34);
  ctx.translate(x,y);ctx.rotate(-yaw);ctx.beginPath();ctx.moveTo(0,-14);ctx.lineTo(10,11);ctx.lineTo(0,6);ctx.lineTo(-10,11);ctx.closePath();ctx.fill();
  p(survival?'Set a waypoint, then walk or drive to it. Use the airlock to cross the pressure boundary.':'Select a point for quick travel. Walk with WASD or use the on-screen stick.');
+ if(!orb&&!mode&&!base.inside(pos.x,pos.z)){
+  row('Flight commander','Crew orders and mission objective',()=>crewBriefing(1));
+  row('Science officer','Fieldwork and survey briefing',()=>crewBriefing(2));
+ }
  if(key==='mars')row('Landing sites','Travel between five Martian regions',regions,'map');
  if(driving)row('Exit rover','Continue on foot',()=>{exitRover();close()});
- const order=orb?['probe','scan','shield','airlock','repair']:['airlock','rover','sample','station','lab','command','greenhouse','oxygen','medical','crew','power','antenna','lander','hatch'];
+ const order=orb?['probe','scan','shield','airlock','repair']:['airlock','rover','sample','station','lab','vault','command','greenhouse','oxygen','medical','crew','power','antenna','lander','hatch'];
  for(const k of order){
   const s=spots[k];if(!s)continue;
   row(s.label,fmt(meters(s.p))+' m'+(done(k)?' · Complete':''),()=>{if(nearby===k){close();action()}else approach(k,true)},done(k)?'check':'pin');
@@ -574,6 +616,11 @@ function journal(){
  if(!orb){
   datum('Reference gravity',w.g+' m/s²');datum('Field centre',Math.abs(site.lat)+(site.lat<0?'° S, ':'° N, ')+site.lon+'° E');datum('Elevation source',land.meta.dem);
   datum('Scene time',clock(land.meta.utc));
+  if(land.meta.solarFlux){
+   datum('Sun distance',land.meta.sunDistance.toFixed(3)+' AU');
+   datum('Sunlight above atmosphere','≈ '+land.meta.solarFlux.toPrecision(3)+' W/m²');
+   p('Solar irradiance is for a surface facing the Sun, before atmospheric losses. Camera exposure adapts to the available light.'+(land.meta.solarEstimate?' The distance uses an orbital estimate.':''));
+  }
   if(land.meta.elevation!=null)datum('Regional elevation',fmt(land.meta.elevation)+' m');
   if(land.meta.daylight)p('A nearby daylight time is used to keep this field site visible. The observatory clock is unchanged.');
  }
@@ -586,7 +633,8 @@ function journal(){
 function help(){
  sheet('Field guide','Controls & science');
  p('Drag the scene to look around. Use WASD or arrow keys to move, Shift to run and Space to jump outside. E operates the nearest control. Press M for the map or L for your mission log. Escape closes a panel or exits.');
- p('Select a crew member for a mission briefing. At a surface base, use Helmet or Follow (V) to switch camera views while walking outside.');
+ p('Select a crew member for a mission briefing. Outside you can ask the crew to follow, wait or resume work. At a surface base, use Helmet or Follow (V) to switch camera views while walking outside.');
+ p('Press P for a description of the current view. Enable spoken guidance in SpaceMind for landing callouts and answers. Voice input depends on browser support.');
  p('On touch screens, drag the left stick to move and swipe the landscape to look around. Tap a marker to travel or interact.');
  row('Board Kestrel','Return to the ship and depart',()=>{close();$('shipButton').click()});
  row('Mission archive','Review samples from all destinations',voyage.manifest,'book');
@@ -609,6 +657,7 @@ let rate=1;
 function probeHelp(){
  sheet(w.station,'Instrument feed · simulation');p(w.brief);
  profile(id,progress).forEach(r=>datum(...r));
+ if(id==='titan'||id==='europa')p('Drag the feed to pan and tilt.'+(id==='europa'?' The two red laser beams are parallel and 20 cm apart. Their apparent spacing changes with the angle of the ice.':''));
  p('Readings follow an illustrative profile during a 32-second accelerated run. These are simulated instruments, not live observations.');
  primary(rate===1?'Accelerate to 4×':'Return to 1×',()=>{rate=rate===1?4:1;paused=false;close()});
  row('Return to feed','',close);
@@ -622,7 +671,7 @@ function startProbe(){
 }
 function finishProbe(ok){
  const log=profile(id,progress).map(([k,v])=>k+' '+v).join(' · ');
- mode='';paused=false;base.setProbe?.(0);fx?.dive(0);
+ mode='';paused=false;base.setProbe?.(0);fx?.dive(0);fx?.fly(0,true);
  if(!ok){toast('Run aborted · controls restored');renderHUD();return}
  const loss=['jupiter','saturn','neptune','uranus'].includes(id);
  const message=loss?'Probe contact lost at the scenario limit. The station received the final packet.':'Instrument run complete. The recorded profile is a simulation.';
@@ -657,6 +706,7 @@ function work(k){
    row('Back to the scene','',close);row('Ask SpaceMind','Discuss your findings',assistant,'sound');
   });
  }
+ if(fieldOperation(k,{id,base,fx,state,storm,survival,sheet,node,p,row,datum,h,complete,close,primary,done,approach,run,storeState,journal,next,assistant}))return;
  if(k==='lander'){
   p('Kestrel is on standby. Board through the rear airlock to return to orbit.');
   primary('Review the mission',journal);return
@@ -732,12 +782,13 @@ function work(k){
  }
 }
 
-function assistant(){
+function assistant(prompt){
  sheet('SpaceMind',w.name+' · Field assistant');
  const form=node('form'),input=node('input',null,'',form),submit=node('button','↑','',form);
  input.placeholder='Ask about '+w.name+'…';input.maxLength=500;input.required=true;
  input.setAttribute('aria-label','Question');submit.setAttribute('aria-label','Ask SpaceMind');
  form.onsubmit=e=>{e.preventDefault();ask(input.value.trim())};
+ copilot.controls(node,body,input,ask,pending);
  const status=voyage.active()?voyage.status():survival?'Suit oxygen '+Math.ceil(state.oxygen)+'%, power '+Math.ceil(state.charge)+'%, training exposure '+Math.round(state.dose)+'%.'+(state.failure?' Power fault detected.':''):'Explore mode has unlimited oxygen and power.';
  const context=[w.zone,site.name,mode?profile(id,progress).map(pair=>pair.join(' ')).join(', '):'',w.brief,status,'Next objective: '+(next()?.[1]||'none'),state.notes[0]?.text].join(' ');
  if(pending){input.disabled=submit.disabled=true;p('Checking research sources…')}
@@ -750,14 +801,21 @@ function assistant(){
  const suggestions=voyage.active()?['What should I do next?','Check flight status']:['What should I do next?',mode?'Read my instruments':'Check my suit',orb?'Explain this observation':'Analyze my sample'];
  const question={moon:'What evidence did LCROSS find for lunar ice?',mars:'How does MOXIE make oxygen?',jupiter:'Can we land on Jupiter?',europa:'What evidence supports an ocean beneath Europa’s ice?'}[key];
  if(question&&host)suggestions.splice(1,0,question);
+ suggestions.push('What am I looking at?','Review my discoveries');
  if(!pending)for(const q of suggestions)row(q,'',()=>ask(q),'sound');
+ if(!pending)row('Mission archive','Samples and instrument records from all worlds',voyage.manifest,'book');
  if(!host)link('Open in observatory for research','./#expedition-'+key);
  else node('p','Mission guidance runs locally. Research questions use the observatory’s online SpaceMind service. Verify generated answers against original sources.','foot');
- async function ask(q){
+ if(typeof prompt==='string')ask(prompt);
+ async function ask(q,spoken=false){
   if(!q||pending)return;
   let result;
   const field=(answer,move)=>({answer,move,label:'Mission guidance · simulation'});
-  if(voyage.active()&&/flight status|fuel|telemetry|my instruments/i.test(q))result=field(status);
+  if(/what (am i|are we) (looking at|seeing)|what is (this|in front of me)\??$|explain (my|this) view/i.test(q)){
+   result={label:'View guide · simulation',...explainFieldView({camera,spots,w,mode,orb,indoors:base.inside(pos.x,pos.z),storm,driving,site,
+    view:voyage.active()?voyage.describe():'',crew:voyage.active()?null:env.people.pick({x:0,y:0}),profile:profile(id,progress)})};
+  }else if(/review my discoveries|what (have i|did i|have we|did we) (find|discover|collect)|previous (samples|discoveries|surveys)/i.test(q))result=field(copilot.recall());
+  else if(voyage.active()&&/flight status|fuel|telemetry|my instruments/i.test(q))result=field(status);
   else if(voyage.active()&&/what (should i do|is) next|next (step|task|objective)|what now|how (?:do i|to) (?:fly|land|dock|take off)/i.test(q))result=field(voyage.instructions());
   else if(/what (should i do|is) next|next (step|task|objective)|what now/i.test(q))result=mode?field('Watch the instrument readings until the feed ends. Tap the progress indicator to adjust the simulation speed.'):next()?field((next()[0]==='sample'?w.brief:next()[1]+'.')+' '+(survival?'Set a waypoint for ':'Select ')+spots[next()[0]].label+' to continue.',next()[0]):field('Survey complete. Your results are in the mission log.');
   else if(/(my suit|my (oxygen|power)|suit status|resources|how much oxygen|check status)/i.test(q))result=field(status,state.failure?(orb?'repair':'power'):survival&&state.oxygen<25?(orb?'airlock':'oxygen'):null);
@@ -781,7 +839,10 @@ function assistant(){
    }finally{pending=false}
   }
   history.unshift({q,...result});history.length=Math.min(6,history.length);
-  if(selectedPanel==='SpaceMind')assistant();else toast('SpaceMind · Response ready')
+  if(selectedPanel==='SpaceMind'){
+   assistant();
+   if(spoken)copilot.say(result.answer);else copilot.callout(result.answer)
+  }else toast('SpaceMind · Response ready')
  }
 }
 requestAnimationFrame(()=>{

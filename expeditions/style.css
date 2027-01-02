@@ -83,3 +83,7 @@ kbd{font:500 11px var(--mono);padding:3px 5px;border:var(--br);border-radius:5px
  #dock svg{display:none}
  #world{max-width:105px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 }
+@media(min-width:761px) and (max-width:1000px){
+ #dock{gap:6px}
+ #dock button{font-size:12px;gap:5px;padding-inline:9px;white-space:nowrap}
+}

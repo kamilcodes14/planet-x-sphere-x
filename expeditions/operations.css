@@ -1,0 +1,5 @@
+.instrument{display:block;width:100%;border:var(--br);background:linear-gradient(120deg,#0a1f2e,#071019);border-radius:15px;margin:4px 0 18px}
+.dial{display:block;margin:7px 0 11px}
+.dial span{display:flex;justify-content:space-between;gap:8px;color:#dae9f9}
+.dial b{font:500 13px/1.5 var(--mono);color:var(--ice)}
+#content .dial input{display:block;width:100%;height:32px;padding:0;margin:2px 0;background:none;border:0;cursor:pointer;accent-color:var(--gold)}

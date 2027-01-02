@@ -12,14 +12,19 @@ function createNavigator(THREE,atlas){
  function point(o,view='orbit'){
   const portrait=Math.min(1,state.aspect/.93),galaxy=o.type==='cloud'&&o.model<2;
   let d=o.r*3.55/portrait, dir=new V(.25,.155,1),vertical=up.clone();
+  if(view==='rings'&&o.ring){
+   const {origin,normal,radial}=o.ring;
+   const dir=radial.clone().applyAxisAngle(normal,-.19).addScaledVector(normal,.115);
+   return {pos:origin.clone().addScaledVector(normal,.009*km),rot:look(dir,normal)};
+  }
   if(o.id==='earth')dir.set(-.69,.21,1);
   if(o.id==='sun')d*=1.13;
   if(o.id==='saturn'){dir.set(-.22,.295,1);d=5.25*o.r/Math.min(1,state.aspect/1.36)}
   // Approach from a sunlit phase. Looking around the globe then reveals
   // the terminator while the Sun and the planet's pole stay fixed.
-  if(o.type==='world'&&!o.hypothetical&&o.id!=='sun'){
+  if((o.type==='world'||o.type==='minor')&&!o.hypothetical&&o.id!=='sun'){
    if(o.axis)vertical.applyQuaternion(o.axis);
-   dir.copy(o.pos).negate().normalize().applyAxisAngle(vertical,.65);
+   dir.copy(o.pos).negate().normalize().applyAxisAngle(vertical,o.type==='minor'?1.03:.65);
    if(o.id==='saturn'){
     const side=dir.dot(vertical)<0?-1:1;
     dir.addScaledVector(vertical,side*.32-dir.dot(vertical)).normalize();
@@ -65,7 +70,7 @@ function createNavigator(THREE,atlas){
   const lead=Math.max(d0,span*.23),trail=Math.max(d1,span*.23);
   const l0=Math.max(.08,Math.log(lead/Math.max(d0,1e-18))),l1=Math.max(.08,Math.log(trail/d1));
   const duration=direct?clamp(1.35+Math.abs(Math.log(d1/Math.max(d0,1e-18)))*.28,1.4,7):clamp(2.1+(l0+l1)*.28,3.2,11);
-  state.target=o;state.free=view==='inside';state.view=view;state.zoom=0;
+  state.target=o;state.free=view==='inside'||view==='rings';state.view=view;state.zoom=0;
   state.travel={elapsed:0,duration,view,start,progress:0,pose(u){
    if(u===1){state.pos.copy(b.pos);state.rot.copy(qb);return}
    if(direct){
@@ -119,6 +124,9 @@ function createNavigator(THREE,atlas){
   }
  }
  function velocity(){
+  // A few metres per second relative to the ring material, independent
+  // of the much larger common orbital velocity.
+  if(state.view==='rings'&&state.free)return .006*km;
   let scale=Infinity;
   for(const o of Object.values(objects)){
    if(o.type==='system')continue;

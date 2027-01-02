@@ -37,13 +37,15 @@ function makeOrbital(env){
   night:{value:id==='earth'?image('./maps/night.jpg'):noise},lensImage:{value:noise},
   spectral:{value:new V(1,.72,.4)}
  };
- if(remote){
+ if(remote||id==='jupiter'){
   // Pair each red texel with the next depth slice in green so a single
   // filtered lookup supplies both halves of the 3D interpolation.
   const pixels=noise.image.data;
   for(let y=0;y<256;y++)for(let x=0;x<256;x++){
    pixels[4*(y*256+x)+1]=pixels[4*(((y+17)%256)*256+(x+37)%256)];
   }
+ }
+ if(remote){
   // The catalogue size only guides the choice of illustration. None of
   // these palettes, bands, angles or textures are measured properties.
   const key=site.id;
@@ -104,10 +106,7 @@ function makeOrbital(env){
     return .53*noise(uv)+.27*noise(r*uv)+.135*noise(r*r*uv)+.065*noise(r*r*r*uv);
    }
    mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
-   #ifdef REMOTE
-    uniform vec3 remoteDark,remoteBright;
-    uniform float remoteSeed;
-    uniform bool banded;
+   #if defined(REMOTE) || defined(JUPITER)
     // Interpolate adjacent slices of the repeating noise atlas in 3D.
     // Evaluating on the sphere avoids longitude seams and polar stretching.
     float volume(vec3 v){
@@ -120,6 +119,11 @@ function makeOrbital(env){
     float textureField(vec3 v){
      return .51*volume(v)+.27*volume(v*2.09)+.14*volume(v*4.27)+.08*volume(v*8.39);
     }
+   #endif
+   #ifdef REMOTE
+    uniform vec3 remoteDark,remoteBright;
+    uniform float remoteSeed;
+    uniform bool banded;
     vec3 illustration(vec3 v){
      v.xz=rot(remoteSeed*6.28+.22*p)*v.xz;
      vec3 offset=vec3(49.,91.,137.)*remoteSeed;
@@ -153,6 +157,58 @@ function makeOrbital(env){
     float a=mod(sec,5.32);
     return exp(-25.*a)+.36*exp(-30.*abs(a-.18));
    }
+   #ifdef JUPITER
+    // The instrument view combines visible-light clouds and a conceptual
+    // electrical channel. The bolts, speeds and cloud depths are synthetic.
+    float discharge(vec2 v,float n){
+     float jag=fbm(vec2(n*21.,v.y*14.))-.5;
+     float core=v.x+.19*jag+.062*sin(v.y*5.4+n);
+     float ray=exp(-abs(core)*198.)+.23*exp(-abs(core)*22.);
+     float split=abs(v.y+.08);
+     float fork=core+.42*split+.057*(noise(vec2(v.y*73.,n))-.5);
+     ray+=.54*exp(-abs(fork)*268.)*(1.-smoothstep(.0,.52,split))*step(v.y,-.08);
+     return ray*(1.-smoothstep(.12,.82,abs(v.y)));
+    }
+    vec3 jovianClouds(vec2 q,float u){
+     vec2 current=q*vec2(5.,9.)+vec2(.15*t,-u*9.);
+     float eddy=fbm(current);
+     float detail=fbm(4.1*current+3.45*eddy);
+     vec3 ray=normalize(vec3(q+.064*(vec2(eddy,detail)-.5),-1.));
+     float seq=floor((t+1.2)/5.8),accent=sin(seq*47.18);
+     vec2 origin=vec2(.24*accent,.16+.07*cos(seq*8.7));
+     float pulse=mod(t+1.2,5.8)-1.65;
+     float spark=exp(-abs(pulse)*7.)+.42*exp(-abs(pulse-.21)*10.);
+     float radius=length(q-origin);
+     float bolt=discharge(q-origin,seq);
+     vec3 drift=vec3(.036*t+u*3.4,-u*13.,t*.039);
+     // Darken the background as overhead opacity rises. Integrate
+     // scattered light from near to far, with pressure increasing down.
+     vec3 sky=mix(vec3(.88,.66,.48),vec3(.21,.18,.20),u);
+     vec3 scatter=vec3(0.);
+     float trans=1.,electric=0.;
+     for(int i=0;i<STEPS;i++){
+      float l=(float(i)+.55)/float(STEPS);
+      vec3 v=ray*(.38+6.4*l)+drift;
+      v*=1.54;
+      v.y*=1.8;
+      v.x+=.48*sin(v.y+v.z*.43)+.13*sin(4.*v.y+t*.31);
+      float coarse=volume(v*.81),body=volume(v*1.88+coarse),fibre=volume(v*5.33+body);
+      float density=smoothstep(.39,.72,coarse*.49+body*.34+fibre*.17);
+      float shadow=volume(v*.81+vec3(-.13,.28,-.09));
+      float shade=clamp(.4+2.2*(coarse-shadow)+.42*body+.21*(fibre-.5),.04,1.);
+      float opacity=1.-exp(-density*6.6/float(STEPS));
+      vec3 tint=mix(vec3(.38,.27,.215),vec3(1.,.907,.774),shade);
+      vec3 source=tint*(1.-.59*u)*(.36+.95*shade);
+      float glow=exp(-3.6*radius-6.*abs(l-.49));
+      scatter+=trans*opacity*source;
+      electric+=trans*opacity*glow;
+      trans*=1.-opacity;
+     }
+     vec3 cloud=(scatter+trans*sky)*(.63+.42*eddy+.34*detail);
+     vec3 arc=vec3(.57,.77,1.)*spark*(4.55*electric+(.88+1.3*trans)*bolt);
+     return cloud+arc;
+    }
+   #endif
    // Virtual probe descent. Integrate successive moving layers of cloud
    // towards the instrument and attenuate the light from deeper layers.
    vec3 descent(vec2 q,float u){
@@ -336,7 +392,11 @@ function makeOrbital(env){
       #if !defined(EARTH) && !defined(SUN) && !defined(STAR) && !defined(REMOTE)
        if(p>.29){
         float u=smoothstep(.29,.72,p);
-        c=mix(c,descent(q,p),u*fade);
+        #ifdef JUPITER
+         c=mix(c,jovianClouds(q,p),u*fade);
+        #else
+         c=mix(c,descent(q,p),u*fade);
+        #endif
        }
       #endif
      #endif
@@ -697,6 +757,11 @@ function makeOrbital(env){
   beacon.material.opacity=activity.repair?0:.12+.57*Math.max(0,Math.cos(clock*5.3));
   cabin.color.setHex(activity.shield?0x81ffda:0xade4fd);
   cabin.intensity=1.48+.1*progress;
+  if(id==='jupiter'&&progress>.29){
+   const phase=(clock+1.2)%5.8-1.65;
+   const flash=Math.exp(-Math.abs(phase)*7)+.42*Math.exp(-Math.abs(phase-.21)*10);
+   cabin.intensity+=Math.min(1,(progress-.29)/.43)*.65*flash;
+  }
   for(const draw of displays)draw(clock);
  }
  update(0,0);

@@ -125,6 +125,26 @@ function makeActivities(env){
   if(driving){stamp(-1.17);stamp(1.17)}else{foot*=-1;stamp(.119*foot)}
  }
  const clock={value:0};
+ // The remote camera can pan while the simulated track and its pressure
+ // or altitude channels keep running. Release the pointer to hold the view.
+ let activeFeed=false,pan=0,tilt=0,drag=null;
+ function resetFeed(){
+  activeFeed=false;pan=tilt=0;drag=null;
+ }
+ if(id==='titan'||id==='europa'){
+  const stage=env.renderer.domElement;
+  stage.addEventListener('pointerdown',e=>{
+   if(activeFeed)drag={id:e.pointerId,x:e.clientX,y:e.clientY};
+  });
+  stage.addEventListener('pointermove',e=>{
+   if(!activeFeed||!drag||drag.id!==e.pointerId)return;
+   pan=T.MathUtils.clamp(pan-(e.clientX-drag.x)*.0047,-1.55,1.55);
+   tilt=T.MathUtils.clamp(tilt-(e.clientY-drag.y)*.0047,-.62,.62);
+   drag.x=e.clientX;drag.y=e.clientY;
+  });
+  stage.addEventListener('lostpointercapture',()=>{drag=null});
+ }
+ const scout=new T.Group(),rotors=[];
  if(id==='titan'){
   // Sketch smooth, weakly reflecting hydrocarbons at a common local level.
   const sea=new T.Mesh(new T.PlaneGeometry(1600,1600),new T.ShaderMaterial({
@@ -146,6 +166,58 @@ function makeActivities(env){
    ].join('\n')
   }));
   sea.rotation.x=-pi/2;sea.position.y=-.18;scene.add(sea);
+  // Illustrative four-rotor aerial mapper. Its centre follows the
+  // straight 53 by 80 m ground track used by the flight instruments.
+  scene.add(scout);scout.visible=false;
+  const a=parts(scout);
+  a.box(0,0,0,.67,.40,1.33,white);
+  a.box(0,-.097,.09,.693,.124,1.38,orange);
+  a.box(0,.178,.04,.583,.091,1.27,steel);
+  a.box(0,-.222,0,.54,.10,1.09,graphite);
+  a.cyl(0,.268,-.26,.148,.107,black);
+  a.cyl(0,.338,-.26,.12,.036,white);
+  a.cyl(0,-.321,-.41,.134,.196,white);
+  a.cyl(0,-.43,-.41,.106,.034,black);
+  a.box(0,.234,.31,.376,.029,.411,graphite);
+  for(let k=0;k<9;k++)a.box(0,.252,.13+k*.043,.351,.016,.019,steel);
+  for(let k=0;k<9;k++)a.box(-.237+k*.059,.063,.678,.029,.128,.039,black);
+  const wing=new T.BoxGeometry(1.32,.017,.052),spoke=new T.MeshBasicMaterial({color:0x242d35,transparent:true,opacity:.46,depthWrite:false});
+  const disc=new T.RingGeometry(.069,.669,32),blur=new T.MeshBasicMaterial({color:0x1f2731,transparent:true,opacity:.135,side:T.DoubleSide,depthWrite:false});
+  for(const sign of [-1,1]){
+   a.rod(sign*.44,-.51,-.66,sign*.44,-.51,.67,.039,black);
+   a.rod(sign*.44,-.51,-.66,sign*.44,-.45,-.788,.038,steel);
+   for(const side of [-1,1]){
+    const x=1.14*sign,z=.873*side;
+    a.rod(sign*.288,-.11,.33*side,sign*.44,-.51,.346*side,.031,steel);
+    a.rod(sign*.282,.038,.44*side,x,.158,z,.073,graphite);
+    a.rod(sign*.311,.01,.116*side,x,.131,z,.033,steel);
+    a.rod(sign*.752,.108,.662*side,sign*.901,.129,.737*side,.077,orange);
+    a.cyl(x,.155,z,.131,.168,white);
+    a.cyl(x,.248,z,.113,.062,orange);a.cyl(x,.313,z,.068,.068,black);
+    const rotor=new T.Mesh(wing,spoke);
+    rotor.position.set(x,.299,z);rotor.userData.sign=side*sign;rotors.push(rotor);scout.add(rotor);
+    const trail=new T.Mesh(disc,blur);trail.rotation.x=-pi/2;trail.position.copy(rotor.position);scout.add(trail);
+    const tip=indicator(scout,x,.125,z+.117*side);
+    tip.material.color.setHex(sign>0?0x61ffde:0xff3613);
+   }
+  }
+  a.finish();
+ }
+ function fly(p,reset=false){
+  if(id!=='titan')return;
+  scout.visible=!reset;
+  if(reset){resetFeed();return}
+  activeFeed=true;
+  const q=T.MathUtils.clamp(p,0,1),heading=Math.atan2(53,80);
+  scout.position.set(-33-53*q,20+175*q,25-80*q);
+  scout.rotation.set(-.066+.033*Math.sin(13*q),heading+.046*Math.sin(q*10),.04*Math.cos(q*14),'YXZ');
+  for(const r of rotors)r.rotation.y=r.userData.sign*q*2*pi*94;
+  // The camera is offset from the vehicle, so report the vehicle's altitude,
+  // never the chase camera's. Roll the horizon only slightly in gusts.
+  const back=heading+pan-.325*Math.cos(q*5.6),elevation=T.MathUtils.clamp(.285+.47*Math.sin(q*2.38)+tilt,.034,1.25);
+  const distance=camera.aspect<.86?9:6.55;
+  camera.position.set(Math.sin(back)*Math.cos(elevation),Math.sin(elevation),Math.cos(back)*Math.cos(elevation)).multiplyScalar(distance).add(scout.position);
+  camera.lookAt(scout.position);camera.rotateX(.105);camera.rotateZ(.019*Math.sin(q*18));
  }
  if(id==='enceladus'){
   // The visible component is slow icy ejecta. Faster, escaping water vapour
@@ -184,16 +256,26 @@ function makeActivities(env){
   ocean.fog=new T.FogExp2(0x00050a,.062);
   ocean.add(probe);
   const flute=(u,v)=>Math.sin(3*u+v*.31)+.54*Math.sin(u*7-v*.77)+.26*Math.sin(24*u+v*1.52);
-  const seg=low?74:134,rows=low?260:464;
+  const seg=low?92:150,rows=low?334:494;
+  // Local scallops and projecting ledges are fictional ice structures
+  // near a channel under the shell. Keep the central survey line clear.
+  const ledges=Array.from({length:14},(_,i)=>({
+   y:-4-9.8*i,angle:-pi/2+(i%2?-.78:.75)+.38*(rand()-.5),width:.38+rand()*.64
+  }));
   const shell=new T.PlaneGeometry(1,1,seg,rows),pos=shell.attributes.position,colors=[];
+  let firstGrain;
   for(let i=0;i<pos.count;i++){
-   const angle=(i%(seg+1))/seg*tau,y=4-Math.floor(i/(seg+1))*165/rows;
-   const fold=flute(angle,y),grain=rand()-.5;
-   const r=8.8+1.76*fold+1.27*Math.sin(2*angle-y*.065)+grain*.42;
+   const column=i%(seg+1),angle=column*tau/seg,y=4-Math.floor(i/(seg+1))*165/rows;
+   const fold=flute(angle,y),grain=column===seg?firstGrain:rand()-.5;
+   if(!column)firstGrain=grain;
+   const edge=ledges[Math.min(ledges.length-1,Math.max(0,Math.round((-y-4)/9.8)))];
+   const seam=y-edge.y+.54*Math.sin(angle*4)+.27*fold;
+   const shelf=Math.exp(-((seam*.72)**2)-3.2*(1-Math.cos(angle-edge.angle))/edge.width);
+   const r=Math.max(3.65,8.8+1.76*fold+1.27*Math.sin(2*angle-y*.065)+grain*.42-4.8*shelf);
    const band=Math.sin(y*2.43+fold*.44+Math.sin(angle*4));
    const c=.52+.16*fold+.17*band+.16*grain;
    pos.setXYZ(i,r*Math.cos(angle),y+.17*fold,1.21*r*Math.sin(angle));
-   colors.push(.38*c,.84*c,c);
+   colors.push(.28*c+shelf*.30,.74*c+shelf*.39,c+shelf*.34);
   }
   shell.setAttribute('color',new T.Float32BufferAttribute(colors,3));
   shell.computeVertexNormals();
@@ -210,9 +292,27 @@ function makeActivities(env){
   layers.wrapS=layers.wrapT=T.RepeatWrapping;
   layers.repeat.set(5,14);layers.magFilter=T.LinearFilter;layers.minFilter=T.LinearMipmapLinearFilter;
   layers.generateMipmaps=true;layers.needsUpdate=true;
-  ocean.add(new T.Mesh(shell,new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,map:layers,bumpMap:layers,bumpScale:.023,shininess:25,specular:0x24485a})));
-  const key=new T.SpotLight(0xe3faff,3.3,32,.68,.75,1);
+  const ice=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,map:layers,bumpMap:layers,bumpScale:.023,shininess:25,specular:0x24485a});
+  // The probe projects two parallel reference beams. Compute both spots
+  // directly on visible ice in camera metres to avoid floating decals.
+  ice.onBeforeCompile=shader=>{
+   shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',`
+    #include <fog_fragment>
+    vec2 hit=vec2(abs(vViewPosition.x)-.10,vViewPosition.y);
+    float beam=clamp(.0054*vViewPosition.z,.024,.068);
+    float d=length(hit)/beam;
+    float fade=1.-smoothstep(15.,32.,vViewPosition.z);
+    gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.023,.007),fade*(1.-smoothstep(.65,1.28,d)));
+    gl_FragColor.r+=fade*.62*exp(-d*.62);
+   `);
+  };
+  ocean.add(new T.Mesh(shell,ice));
+  const key=new T.SpotLight(0xe3faff,2.65,32,.68,.75,1);
   key.position.set(.42,.18,-.84);key.target.position.set(.12,.48,-8);
+  // The second oblique light rakes across ridges and trapped inclusions.
+  const sweep=new T.SpotLight(0x89cef7,2.1,24,.46,.87,1);
+  sweep.position.set(-.47,.2,-.73);sweep.target.position.set(-3.9,-.23,-8);
+  probe.add(sweep,sweep.target);
   const fill=new T.PointLight(0x6ad4ff,.58,15,1);
   fill.position.set(-.62,-.02,-.08);probe.add(key,key.target,fill);
   const a=parts(probe);
@@ -225,19 +325,46 @@ function makeActivities(env){
    a.rod(.34*s,-.6,-1.64,.49*s,-.51,-1.34,.018,steel);
    a.rod(.41*s,-.365,-.72,.444*s,-.413,-.81,.062,black);
   }
+  a.box(0,-.584,-.79,.833,.127,.117,graphite);
+  for(const s of [-1,1]){
+   a.rod(.1*s,-.578,-.86,.1*s,-.578,-1.021,.042,steel);
+   a.rod(.1*s,-.578,-1.022,.1*s,-.578,-1.045,.044,orange);
+  }
   a.finish();
   const snow=[];
   for(let i=0;i<(low?1300:3500);i++)snow.push((rand()-.5)*14,-150*rand(),(rand()-.5)*17);
   const dust=new T.BufferGeometry();
   dust.setAttribute('position',new T.Float32BufferAttribute(snow,3));
-  ocean.add(new T.Points(dust,new T.PointsMaterial({color:0x91c1da,size:.027,opacity:.54,transparent:true,depthWrite:false})));
+  ocean.add(new T.Points(dust,new T.ShaderMaterial({
+   transparent:true,depthWrite:false,uniforms:{time:clock},blending:T.AdditiveBlending,
+   vertexShader:`
+    uniform float time;
+    varying float intensity;
+    void main(){
+     vec3 pos=position;
+     pos.x+=.14*sin(pos.z*2.7+time*.51);
+     pos.y+=.095*cos(pos.x*1.3+time*.43);
+     vec4 v=modelViewMatrix*vec4(pos,1.);
+     float z=max(.1,-v.z);
+     gl_Position=projectionMatrix*v;
+     gl_PointSize=clamp(17./z,1.,8.);
+     float beam=1.-smoothstep(.11,.97,length(v.xy)/z);
+     intensity=(.14+.55*beam)*smoothstep(.2,.9,z)*exp(-.145*z);
+    }`,
+   fragmentShader:`
+    varying float intensity;
+    void main(){gl_FragColor=vec4(.7,.86,1.,intensity*(1.-smoothstep(.08,.5,length(gl_PointCoord-.5))));}`
+  })));
  }
  function dive(p){
-  if(!ocean||p<=0)return;
+  if(!ocean)return;
+  if(p<=0){resetFeed();return}
+  activeFeed=true;
   const q=Math.min(p,1),y=-120*q;
   camera.position.set(.94*Math.sin(q*11),y,.93*Math.sin(q*9));
-  camera.lookAt(1.5*Math.cos(q*17),y-8.2,-10);
-  camera.rotateZ(.026*Math.cos(q*19));
+  camera.lookAt(3.67*Math.cos(q*18),y-4.7-2.9*Math.cos(q*13),-10);
+  camera.rotateY(pan);camera.rotateX(tilt);
+  camera.rotateZ(.046*Math.cos(q*19));
   probe.position.copy(camera.position);
   probe.quaternion.copy(camera.quaternion);
  }
@@ -257,5 +384,5 @@ function makeActivities(env){
   beacon.visible=!deployed||t%1.4<1.08;
  }
  mast.position.y=-.41;
- return {update,mark,deploy,drill,dive,ocean,wet};
+ return {update,mark,deploy,drill,dive,fly,ocean,wet};
 }
